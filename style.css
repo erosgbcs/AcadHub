@@ -4916,6 +4916,10 @@ html.light .tour-btn-prev:hover:not(:disabled) {
   }
 }
 
+body.tour-active #tabContainer {
+  z-index: 10000;
+}
+
 /* ============================================================ */
 /* SETTINGS TOGGLES FIX (LIGHT MODE)                            */
 /* ============================================================ */

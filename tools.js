@@ -3,8 +3,20 @@
 // ============================================================
 const SUBJECT_LIBRARY_DB = 'acadhub_subject_library';
 const SUBJECT_LIBRARY_STORE = 'resources';
+const SUBJECT_LIBRARY_BACKUP_STORE = 'backups';
+const SUBJECT_LIBRARY_BACKUP_FORMAT = 'acadhub-subject-library-backup';
+const SUBJECT_LIBRARY_BACKUP_VERSION = 1;
+const SUBJECT_LIBRARY_AUTO_BACKUP_KEY = 'acadhub_library_auto_backup';
+const MAX_SUBJECT_LIBRARY_BACKUPS = 3;
+const MAX_BACKUP_FILE_BYTES = 100 * 1024 * 1024;
+const MAX_BACKUP_ATTACHMENT_BYTES = 70 * 1024 * 1024;
 let subjectLibraryDbPromise = null;
 let subjectLibraryImageUrls = [];
+let selectedLibrarySubject = '';
+let libraryRenderVersion = 0;
+let libraryBackupInitialization = null;
+let libraryStoragePersistent = null;
+const legacyLibraryIndexAttempts = new Set();
 
 function openSubjectLibraryDb() {
   if (!window.indexedDB) {
@@ -12,11 +24,14 @@ function openSubjectLibraryDb() {
   }
   if (!subjectLibraryDbPromise) {
     subjectLibraryDbPromise = new Promise((resolve, reject) => {
-      const request = window.indexedDB.open(SUBJECT_LIBRARY_DB, 1);
+      const request = window.indexedDB.open(SUBJECT_LIBRARY_DB, 2);
       request.onupgradeneeded = () => {
         const db = request.result;
         if (!db.objectStoreNames.contains(SUBJECT_LIBRARY_STORE)) {
           db.createObjectStore(SUBJECT_LIBRARY_STORE, { keyPath: 'id' });
+        }
+        if (!db.objectStoreNames.contains(SUBJECT_LIBRARY_BACKUP_STORE)) {
+          db.createObjectStore(SUBJECT_LIBRARY_BACKUP_STORE, { keyPath: 'id' });
         }
       };
       request.onsuccess = () => resolve(request.result);
@@ -55,6 +70,332 @@ async function subjectLibraryRequest(mode, method, value) {
   });
 }
 
+async function subjectLibraryBackupRequest(mode, method, value) {
+  const db = await openSubjectLibraryDb();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(SUBJECT_LIBRARY_BACKUP_STORE, mode);
+    const store = transaction.objectStore(SUBJECT_LIBRARY_BACKUP_STORE);
+    let request;
+    try {
+      request = method === 'put' ? store.put(value)
+        : method === 'get' ? store.get(value)
+        : method === 'delete' ? store.delete(value)
+        : store.getAll();
+    } catch (error) {
+      reject(error);
+      return;
+    }
+
+    let result;
+    request.onsuccess = () => { result = request.result; };
+    request.onerror = () => reject(request.error || new Error('The library backup request failed.'));
+    transaction.oncomplete = () => resolve(result);
+    transaction.onerror = () => reject(transaction.error || new Error('The library backup could not be updated.'));
+    transaction.onabort = () => reject(transaction.error || new Error('The library backup update was cancelled.'));
+  });
+}
+
+function isLibraryAutoBackupEnabled() {
+  return safeLocalStorageGet(SUBJECT_LIBRARY_AUTO_BACKUP_KEY, true) !== false;
+}
+
+async function updateLibraryBackupStatus(backups) {
+  const status = document.getElementById('libraryBackupStatus');
+  const select = document.getElementById('libraryBackupSelect');
+  if (!status || !select) return;
+
+  const orderedBackups = (backups || await subjectLibraryBackupRequest('readonly', 'getAll'))
+    .sort((a, b) => b.createdAt - a.createdAt);
+  select.replaceChildren();
+  if (!orderedBackups.length) {
+    const option = document.createElement('option');
+    option.value = '';
+    option.textContent = 'No local backups yet';
+    select.appendChild(option);
+  } else {
+    orderedBackups.forEach(backup => {
+      const option = document.createElement('option');
+      option.value = backup.id;
+      option.textContent = `${new Date(backup.createdAt).toLocaleString()} · ${backup.resources.length} item${backup.resources.length === 1 ? '' : 's'}`;
+      select.appendChild(option);
+    });
+  }
+
+  if (!orderedBackups.length) {
+    status.textContent = isLibraryAutoBackupEnabled()
+      ? 'Automatic backup is on. The first snapshot will be created when you save an item.'
+      : 'Automatic backup is off. You can still create a backup file at any time.';
+    return;
+  }
+  const latest = orderedBackups[0];
+  const date = new Date(latest.createdAt).toLocaleString();
+  const persistenceNote = libraryStoragePersistent === false
+    ? ' Browser storage may be cleared by your device; download a copy for safekeeping.'
+    : '';
+  status.textContent = `${isLibraryAutoBackupEnabled() ? 'Automatic backup is on.' : 'Automatic backup is off.'} Last local snapshot: ${date} (${latest.resources.length} item${latest.resources.length === 1 ? '' : 's'}).${persistenceNote}`;
+}
+
+async function createLibraryBackup() {
+  const resources = await subjectLibraryRequest('readonly', 'getAll');
+  const backup = {
+    id: `library-backup-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    createdAt: Date.now(),
+    format: SUBJECT_LIBRARY_BACKUP_FORMAT,
+    version: SUBJECT_LIBRARY_BACKUP_VERSION,
+    resources,
+  };
+  await subjectLibraryBackupRequest('readwrite', 'put', backup);
+
+  const backups = (await subjectLibraryBackupRequest('readonly', 'getAll'))
+    .sort((a, b) => b.createdAt - a.createdAt);
+  await Promise.all(backups.slice(MAX_SUBJECT_LIBRARY_BACKUPS)
+    .map(item => subjectLibraryBackupRequest('readwrite', 'delete', item.id)));
+  await updateLibraryBackupStatus(backups.slice(0, MAX_SUBJECT_LIBRARY_BACKUPS));
+  return backup;
+}
+
+async function initializeLibraryBackups() {
+  if (libraryBackupInitialization) return libraryBackupInitialization;
+  libraryBackupInitialization = (async () => {
+    const toggle = document.getElementById('libraryAutoBackupToggle');
+    if (toggle) toggle.checked = isLibraryAutoBackupEnabled();
+    try {
+      if (navigator.storage?.persisted) {
+        libraryStoragePersistent = await navigator.storage.persisted();
+        if (!libraryStoragePersistent && isLibraryAutoBackupEnabled() && navigator.storage.persist) {
+          libraryStoragePersistent = await navigator.storage.persist();
+        }
+      }
+      const backups = await subjectLibraryBackupRequest('readonly', 'getAll');
+      if (isLibraryAutoBackupEnabled() && !backups.length) {
+        await createLibraryBackup();
+      } else {
+        await updateLibraryBackupStatus(backups);
+      }
+    } catch (error) {
+      libraryBackupInitialization = null;
+      console.error('Library backup initialization failed:', error);
+      const status = document.getElementById('libraryBackupStatus');
+      if (status) status.textContent = error.message || 'Could not initialize library backups.';
+    }
+  })();
+  return libraryBackupInitialization;
+}
+
+async function setLibraryAutoBackup(enabled) {
+  const toggle = document.getElementById('libraryAutoBackupToggle');
+  try {
+    if (!safeLocalStorageSet(SUBJECT_LIBRARY_AUTO_BACKUP_KEY, Boolean(enabled))) {
+      throw new Error('Could not save your automatic backup setting.');
+    }
+    if (enabled && navigator.storage?.persist) {
+      libraryStoragePersistent = await navigator.storage.persist();
+    }
+    if (toggle) toggle.checked = Boolean(enabled);
+    if (enabled) {
+      await createLibraryBackup();
+      showNotification('Automatic library backups are on.', 'success');
+    } else {
+      await updateLibraryBackupStatus();
+      showNotification('Automatic library backups are off.', 'info');
+    }
+  } catch (error) {
+    if (toggle) toggle.checked = isLibraryAutoBackupEnabled();
+    console.error('Could not update library backup setting:', error);
+    showNotification(error.message || 'Could not update automatic backups.', 'error');
+  }
+}
+
+async function backupLibraryAfterChange() {
+  if (!isLibraryAutoBackupEnabled()) return;
+  try {
+    await createLibraryBackup();
+  } catch (error) {
+    console.error('Automatic library backup failed:', error);
+    const status = document.getElementById('libraryBackupStatus');
+    if (status) status.textContent = `Automatic backup failed: ${error.message || 'storage unavailable'}`;
+    showNotification('Library saved, but its automatic backup failed. Download a backup file to protect your data.', 'warning');
+  }
+}
+
+async function blobToBase64(blob) {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+  }
+  return btoa(binary);
+}
+
+async function serializeLibraryBackup(backup) {
+  let totalBytes = 0;
+  const resources = await Promise.all(backup.resources.map(async record => {
+    const serialized = { ...record };
+    delete serialized.blob;
+    if (record.blob instanceof Blob) {
+      totalBytes += record.blob.size;
+      if (totalBytes > MAX_BACKUP_ATTACHMENT_BYTES) {
+        throw new Error('This library is too large for one backup file. Remove some files or create a local backup instead.');
+      }
+      serialized.blobBase64 = await blobToBase64(record.blob);
+    }
+    return serialized;
+  }));
+  const payload = {
+    format: SUBJECT_LIBRARY_BACKUP_FORMAT,
+    version: SUBJECT_LIBRARY_BACKUP_VERSION,
+    createdAt: backup.createdAt,
+    resources,
+  };
+  const json = JSON.stringify(payload);
+  const blob = new Blob([json], { type: 'application/json' });
+  if (blob.size > MAX_BACKUP_FILE_BYTES) {
+    throw new Error('This backup file would exceed the 100 MB download limit.');
+  }
+  return blob;
+}
+
+async function downloadLibraryBackup() {
+  try {
+    const backup = await createLibraryBackup();
+    const blob = await serializeLibraryBackup(backup);
+    downloadBlob(blob, `acadhub-library-backup-${new Date().toISOString().slice(0, 10)}.json`);
+    showNotification('Library backup downloaded.', 'success');
+  } catch (error) {
+    console.error('Library backup export failed:', error);
+    showNotification(error.message || 'Could not create a library backup file.', 'error');
+  }
+}
+
+function decodeLibraryBackup(payload) {
+  if (payload?.format !== SUBJECT_LIBRARY_BACKUP_FORMAT
+    || payload.version !== SUBJECT_LIBRARY_BACKUP_VERSION
+    || !Array.isArray(payload.resources)
+    || payload.resources.length > 10000) {
+    throw new Error('This is not a supported AcadHub library backup.');
+  }
+  return payload.resources.map((record, index) => {
+    if (!record || typeof record.id !== 'string'
+      || typeof record.title !== 'string'
+      || typeof record.subject !== 'string') {
+      throw new Error(`Backup item ${index + 1} is missing required library data.`);
+    }
+    let blob = null;
+    if (record.blobBase64) {
+      let binary;
+      try {
+        binary = atob(record.blobBase64);
+      } catch {
+        throw new Error(`Backup item "${record.title}" has invalid file data.`);
+      }
+      const bytes = new Uint8Array(binary.length);
+      for (let offset = 0; offset < binary.length; offset++) {
+        bytes[offset] = binary.charCodeAt(offset);
+      }
+      blob = new Blob([bytes], { type: String(record.mimeType || '') });
+    }
+    const { blobBase64, ...metadata } = record;
+    return {
+      ...metadata,
+      blob,
+      text: String(record.text || ''),
+      searchText: String(record.searchText || ''),
+    };
+  });
+}
+
+async function applyLibraryRestore(resources, mode) {
+  if (!['merge', 'replace'].includes(mode)) throw new Error('Choose a valid restore mode.');
+  const action = mode === 'replace' ? 'replace your current library' : 'merge into your current library';
+  const warning = mode === 'replace'
+    ? 'Your current library will be replaced. A safety snapshot will be created first.'
+    : 'Existing items with matching IDs will be updated.';
+  if (!window.confirm(`Restore ${resources.length} item${resources.length === 1 ? '' : 's'} and ${action}?\n\n${warning}`)) return false;
+
+  await createLibraryBackup();
+  const db = await openSubjectLibraryDb();
+  await new Promise((resolve, reject) => {
+    const transaction = db.transaction(SUBJECT_LIBRARY_STORE, 'readwrite');
+    const store = transaction.objectStore(SUBJECT_LIBRARY_STORE);
+    if (mode === 'replace') store.clear();
+    resources.forEach(record => store.put(record));
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error || new Error('Could not restore the library.'));
+    transaction.onabort = () => reject(transaction.error || new Error('Library restore was cancelled.'));
+  });
+  await backupLibraryAfterChange();
+  await renderSubjectLibrary();
+  return true;
+}
+
+async function restoreSelectedLibraryBackup() {
+  const id = document.getElementById('libraryBackupSelect')?.value;
+  if (!id) {
+    showNotification('There is no local backup to restore.', 'warning');
+    return;
+  }
+  try {
+    const backup = await subjectLibraryBackupRequest('readonly', 'get', id);
+    if (!backup || !Array.isArray(backup.resources)) throw new Error('The selected local backup is invalid.');
+    const mode = document.getElementById('libraryRestoreMode').value;
+    if (await applyLibraryRestore(backup.resources, mode)) {
+      showNotification('Library restored from local backup.', 'success');
+    }
+  } catch (error) {
+    console.error('Local library restore failed:', error);
+    showNotification(error.message || 'Could not restore the selected backup.', 'error');
+  }
+}
+
+async function restoreLibraryBackupFile(input) {
+  const file = input.files?.[0];
+  if (!file) return;
+  try {
+    if (file.size > MAX_BACKUP_FILE_BYTES) throw new Error('Backup files must be 100 MB or smaller.');
+    const payload = JSON.parse(await file.text());
+    const resources = decodeLibraryBackup(payload);
+    const mode = document.getElementById('libraryRestoreMode').value;
+    if (await applyLibraryRestore(resources, mode)) {
+      showNotification('Library restored from backup file.', 'success');
+    }
+  } catch (error) {
+    console.error('Library backup import failed:', error);
+    showNotification(error.message || 'Could not restore this backup file.', 'error');
+  } finally {
+    input.value = '';
+  }
+}
+
+async function extractLibrarySearchText(file) {
+  const extension = file.name.split('.').pop().toLowerCase();
+  if (['txt', 'md', 'rtf', 'html', 'htm'].includes(extension)) {
+    const raw = await file.text();
+    if (extension === 'html' || extension === 'htm') {
+      const document = new DOMParser().parseFromString(raw, 'text/html');
+      document.querySelectorAll('script, style, noscript').forEach(element => element.remove());
+      return document.body.textContent || '';
+    }
+    if (extension === 'rtf') {
+      return raw.replace(/\\'[0-9a-f]{2}/gi, ' ')
+        .replace(/\\[a-z]+-?\d* ?/gi, ' ')
+        .replace(/[{}]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+    return raw;
+  }
+  if (extension === 'docx') {
+    if (!window.JSZip) throw new Error('DOCX text indexing is unavailable. Check your connection and try again.');
+    return readDocxText(file, window.JSZip);
+  }
+  if (extension === 'pdf') {
+    if (!window.pdfjsLib) throw new Error('PDF text indexing is unavailable. Check your connection and try again.');
+    return readPdfText(file, window.pdfjsLib);
+  }
+  return '';
+}
+
 async function saveLibraryResource(event) {
   event.preventDefault();
   const subject = document.getElementById('librarySubjectInput').value.trim();
@@ -70,11 +411,23 @@ async function saveLibraryResource(event) {
     return;
   }
 
+  let uploadedText = '';
+  if (file) {
+    try {
+      uploadedText = await extractLibrarySearchText(file);
+    } catch (error) {
+      console.error('Subject library text extraction failed:', error);
+      showNotification(error.message || `Could not index text from ${file.name}.`, 'error');
+      return;
+    }
+  }
+
   const record = {
     id: generateId(),
     subject,
     title,
     text,
+    searchText: uploadedText,
     fileName: file ? file.name : '',
     mimeType: file ? file.type : '',
     type: file ? (file.type.startsWith('image/') ? 'image' : 'file') : 'text',
@@ -83,9 +436,13 @@ async function saveLibraryResource(event) {
   };
   try {
     await subjectLibraryRequest('readwrite', 'put', record);
+    await backupLibraryAfterChange();
     document.getElementById('libraryResourceForm').reset();
     await renderSubjectLibrary();
-    showNotification('Saved to your subject library.', 'success');
+    showNotification(
+      uploadedText ? 'Saved and indexed for search.' : 'Saved to your subject library.',
+      'success'
+    );
   } catch (error) {
     console.error('Subject library save failed:', error);
     showNotification(error.message || 'Could not save this item to the subject library.', 'error');
@@ -101,25 +458,132 @@ function makeLibraryButton(label, icon, className, onClick) {
   return button;
 }
 
+function renderLibraryFolders(records) {
+  const folders = document.getElementById('librarySubjectFolders');
+  if (!folders) return;
+  folders.replaceChildren();
+
+  const counts = new Map();
+  records.forEach(record => {
+    const subject = String(record.subject || '').trim() || 'Uncategorized';
+    counts.set(subject, (counts.get(subject) || 0) + 1);
+  });
+  const folderOptions = [
+    { name: '', label: 'All subjects', count: records.length },
+    ...Array.from(counts, ([name, count]) => ({ name, label: name, count }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+  ];
+  if (selectedLibrarySubject && !counts.has(selectedLibrarySubject)) {
+    selectedLibrarySubject = '';
+  }
+
+  const datalist = document.getElementById('librarySubjectOptions');
+  if (datalist) {
+    datalist.replaceChildren();
+    Array.from(counts.keys()).sort((a, b) => a.localeCompare(b)).forEach(name => {
+      const option = document.createElement('option');
+      option.value = name;
+      datalist.appendChild(option);
+    });
+  }
+
+  folderOptions.forEach(folder => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `rounded-full border px-3 py-1.5 text-xs transition ${
+      selectedLibrarySubject === folder.name
+        ? 'bg-indigo-600 border-indigo-500 text-white'
+        : 'bg-white/5 border-white/10 hover:bg-white/10'
+    }`;
+    button.setAttribute('aria-pressed', String(selectedLibrarySubject === folder.name));
+    button.textContent = `${folder.label} (${folder.count})`;
+    button.addEventListener('click', () => {
+      selectedLibrarySubject = folder.name;
+      renderSubjectLibrary();
+    });
+    folders.appendChild(button);
+  });
+}
+
+async function indexLegacyLibraryRecords(records) {
+  let failedIndexCount = 0;
+  for (const record of records) {
+    if (!record.blob || Object.prototype.hasOwnProperty.call(record, 'searchText')) continue;
+    if (legacyLibraryIndexAttempts.has(record.id)) continue;
+    legacyLibraryIndexAttempts.add(record.id);
+    try {
+      const file = new File([record.blob], record.fileName || record.title, { type: record.mimeType || '' });
+      record.searchText = await extractLibrarySearchText(file);
+      await subjectLibraryRequest('readwrite', 'put', record);
+    } catch (error) {
+      failedIndexCount++;
+      console.error(`Could not index existing library file "${record.fileName}":`, error);
+    }
+  }
+  if (failedIndexCount) {
+    showNotification(`${failedIndexCount} existing file${failedIndexCount === 1 ? '' : 's'} could not be indexed for content search.`, 'warning');
+  }
+}
+
+function librarySearchMatches(record, queryTerms) {
+  if (!queryTerms.length) return true;
+  const searchableText = [
+    record.subject,
+    record.title,
+    record.text,
+    record.searchText,
+    record.fileName,
+  ].join(' ').toLocaleLowerCase();
+  return queryTerms.every(term => searchableText.includes(term));
+}
+
+function libraryMatchSnippet(record, queryTerms) {
+  const content = [record.searchText, record.text].filter(Boolean).join('\n\n').trim();
+  if (!content || !queryTerms.length) return '';
+  const normalized = content.toLocaleLowerCase();
+  const matchAt = queryTerms
+    .map(term => normalized.indexOf(term))
+    .filter(index => index >= 0)
+    .sort((a, b) => a - b)[0];
+  if (matchAt === undefined) return '';
+
+  const start = Math.max(0, matchAt - 90);
+  const end = Math.min(content.length, matchAt + 220);
+  return `${start > 0 ? '…' : ''}${content.slice(start, end).trim()}${end < content.length ? '…' : ''}`;
+}
+
 async function renderSubjectLibrary() {
   const list = document.getElementById('libraryResourceList');
   if (!list) return;
+  const renderVersion = ++libraryRenderVersion;
   subjectLibraryImageUrls.forEach(url => URL.revokeObjectURL(url));
   subjectLibraryImageUrls = [];
   list.replaceChildren();
 
   try {
     const records = await subjectLibraryRequest('readonly', 'getAll');
-    const query = (document.getElementById('librarySearchInput')?.value || '').trim().toLowerCase();
+    if (renderVersion !== libraryRenderVersion) return;
+    await indexLegacyLibraryRecords(records);
+    if (renderVersion !== libraryRenderVersion) return;
+    await initializeLibraryBackups();
+    renderLibraryFolders(records);
+    const queryTerms = (document.getElementById('librarySearchInput')?.value || '')
+      .toLocaleLowerCase()
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
     const filtered = records
-      .filter(record => [record.subject, record.title, record.text, record.fileName]
-        .some(value => String(value || '').toLowerCase().includes(query)))
+      .filter(record => !selectedLibrarySubject
+        || (String(record.subject || '').trim() || 'Uncategorized') === selectedLibrarySubject)
+      .filter(record => librarySearchMatches(record, queryTerms))
       .sort((a, b) => b.createdAt - a.createdAt);
 
     if (!filtered.length) {
       const empty = document.createElement('p');
       empty.className = 'text-xs opacity-60 text-center py-6';
-      empty.textContent = records.length ? 'No saved material matches your search.' : 'Your subject library is empty. Add notes or upload a file above.';
+      empty.textContent = records.length
+        ? 'No saved material in this subject matches all search terms.'
+        : 'Your subject library is empty. Add notes or upload a file above.';
       list.appendChild(empty);
       return;
     }
@@ -137,7 +601,7 @@ async function renderSubjectLibrary() {
       title.textContent = record.title;
       const subject = document.createElement('p');
       subject.className = 'text-[11px] text-indigo-300 mt-0.5';
-      subject.textContent = record.subject;
+      subject.textContent = String(record.subject || '').trim() || 'Uncategorized';
       titleWrap.append(title, subject);
 
       const type = document.createElement('span');
@@ -145,6 +609,14 @@ async function renderSubjectLibrary() {
       type.textContent = record.type;
       heading.append(titleWrap, type);
       card.appendChild(heading);
+
+      const matchSnippet = libraryMatchSnippet(record, queryTerms);
+      if (matchSnippet) {
+        const match = document.createElement('p');
+        match.className = 'text-xs opacity-80 whitespace-pre-wrap break-words rounded-lg bg-indigo-500/10 p-2';
+        match.textContent = matchSnippet;
+        card.appendChild(match);
+      }
 
       if (record.text) {
         const preview = document.createElement('p');
@@ -186,6 +658,143 @@ async function renderSubjectLibrary() {
   }
 }
 
+const LIBRARY_CHAT_STOP_WORDS = new Set([
+  'about', 'after', 'again', 'also', 'are', 'can', 'could', 'did', 'does', 'for',
+  'from', 'have', 'how', 'into', 'is', 'its', 'more', 'please', 'tell', 'that',
+  'the', 'their', 'them', 'then', 'there', 'these', 'this', 'those', 'was', 'what',
+  'when', 'where', 'which', 'who', 'why', 'with', 'would', 'you', 'your',
+]);
+
+async function getSubjectLibraryContext(question) {
+  const records = await subjectLibraryRequest('readonly', 'getAll');
+  const terms = [...new Set(
+    question.toLocaleLowerCase().split(/[^\p{L}\p{N}]+/u)
+      .filter(term => term.length > 2 && !LIBRARY_CHAT_STOP_WORDS.has(term))
+  )];
+  if (!terms.length) return [];
+
+  const matches = records.map(record => {
+    const title = `${record.title || ''} ${record.fileName || ''}`.toLocaleLowerCase();
+    const subject = String(record.subject || '').toLocaleLowerCase();
+    const body = [record.text, record.searchText].filter(Boolean).join('\n\n');
+    const searchableBody = body.toLocaleLowerCase();
+    let score = 0;
+    let matchingTerms = 0;
+    for (const term of terms) {
+      let found = false;
+      if (title.includes(term)) {
+        score += 4;
+        found = true;
+      }
+      if (subject.includes(term)) {
+        score += 3;
+        found = true;
+      }
+      if (searchableBody.includes(term)) {
+        score += 1;
+        found = true;
+      }
+      if (found) matchingTerms++;
+    }
+    if (!matchingTerms || !body.trim()) return null;
+
+    const firstMatch = terms
+      .map(term => searchableBody.indexOf(term))
+      .filter(index => index >= 0)
+      .sort((a, b) => a - b)[0] || 0;
+    const start = Math.max(0, firstMatch - 300);
+    const excerpt = body.slice(start, start + 3200).trim();
+    const label = `${record.title || record.fileName || 'Untitled'}${record.subject ? ` — ${record.subject}` : ''}`;
+    return { score: score + matchingTerms, label, excerpt };
+  }).filter(Boolean).sort((a, b) => b.score - a.score);
+
+  const selected = [];
+  let contextLength = 0;
+  for (const match of matches) {
+    const source = `[${match.label}]\n${match.excerpt}`;
+    if (contextLength + source.length > 16000) continue;
+    selected.push({ label: match.label, content: match.excerpt });
+    contextLength += source.length;
+    if (selected.length >= 6) break;
+  }
+  return selected;
+}
+
+let libraryChatBusy = false;
+
+function appendLibraryChatMessage(role, message, sources = []) {
+  const container = document.getElementById('libraryChatMessages');
+  if (!container) return;
+  const wrapper = document.createElement('div');
+  wrapper.className = `rounded-xl p-3 text-sm whitespace-pre-wrap break-words ${role === 'user' ? 'bg-indigo-500/15 ml-6' : 'bg-white/5 mr-6'}`;
+  const heading = document.createElement('p');
+  heading.className = 'text-[10px] uppercase tracking-wide opacity-50 mb-1';
+  heading.textContent = role === 'user' ? 'You' : 'AI';
+  const content = document.createElement('p');
+  content.textContent = message;
+  wrapper.append(heading, content);
+  if (sources.length) {
+    const sourceList = document.createElement('p');
+    sourceList.className = 'text-[10px] opacity-50 mt-2';
+    sourceList.textContent = `Library matches: ${sources.map(source => source.label).join('; ')}`;
+    wrapper.appendChild(sourceList);
+  }
+  container.appendChild(wrapper);
+  while (container.children.length > 40) container.firstElementChild.remove();
+  container.scrollTop = container.scrollHeight;
+}
+
+async function runLibraryChat(question) {
+  if (libraryChatBusy) return;
+  const submitButton = document.getElementById('libraryChatSubmit');
+  const input = document.getElementById('libraryChatInput');
+  const messages = document.getElementById('libraryChatMessages');
+  libraryChatBusy = true;
+  if (submitButton) {
+    submitButton.disabled = true;
+    submitButton.innerHTML = '<i class="fa-solid fa-spinner animate-spin mr-2"></i>Thinking...';
+  }
+  appendLibraryChatMessage('user', question);
+  const pending = document.createElement('p');
+  pending.className = 'text-xs opacity-60';
+  pending.textContent = 'Searching your library and asking AI…';
+  messages?.appendChild(pending);
+  if (messages) messages.scrollTop = messages.scrollHeight;
+
+  try {
+    const sources = await getSubjectLibraryContext(question);
+    const formData = new FormData();
+    formData.append('question', question);
+    formData.append('context', sources.map((source, index) =>
+      `[${index + 1}] ${source.label}\n${source.content}`
+    ).join('\n\n'));
+    const result = await apiCall(API_ENDPOINTS.chat, { formData });
+    pending.remove();
+    appendLibraryChatMessage('assistant', result.answer, sources);
+  } catch (error) {
+    pending.remove();
+    appendLibraryChatMessage('assistant', `I couldn't answer that right now. ${error.message || 'Please try again.'}`);
+  } finally {
+    libraryChatBusy = false;
+    if (submitButton) {
+      submitButton.disabled = false;
+      submitButton.innerHTML = '<i class="fa-solid fa-paper-plane mr-2"></i>Ask';
+    }
+    input?.focus();
+  }
+}
+
+function submitLibraryChat(event) {
+  event.preventDefault();
+  const input = document.getElementById('libraryChatInput');
+  const question = input?.value.trim();
+  if (!question) return;
+  requireAuth('Sign in to ask AI about your saved study information.', () => {
+    input.value = '';
+    runLibraryChat(question);
+  });
+}
+
 async function downloadLibraryResource(id) {
   try {
     const record = await subjectLibraryRequest('readonly', 'get', id);
@@ -201,6 +810,7 @@ async function deleteLibraryResource(id) {
   if (!window.confirm('Delete this item from your subject library?')) return;
   try {
     await subjectLibraryRequest('readwrite', 'delete', id);
+    await backupLibraryAfterChange();
     await renderSubjectLibrary();
     showNotification('Library item deleted.', 'success');
   } catch (error) {

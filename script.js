@@ -172,6 +172,7 @@ const API_ENDPOINTS = {
   generateAI: '/api/generate-reviewer',
   generateTest: '/api/generate-test',
   summary: '/api/summary',
+  chat: '/api/chat',
   flashcards: '/api/flashcards',
   quiz: '/api/quiz',
   enrich: '/api/enrich'
@@ -754,6 +755,7 @@ const viewMap = {
   'library': 'viewLibrary',
   'converter': 'viewConverter',
   'subjectLibrary': 'viewSubjectLibrary',
+  'studyChat': 'viewStudyChat',
   'test': 'viewTest',
   'calendar': 'viewCalendar'
 };
@@ -780,6 +782,7 @@ const tabMap = {
   'library': 'tabLibrary',
   'converter': 'tabMore',
   'subjectLibrary': 'tabMore',
+  'studyChat': 'tabMore',
   'test': 'tabTest',
   'calendar': 'tabCalendar'
 };
@@ -808,6 +811,7 @@ function toggleMoreMenu() {
   const menu = document.getElementById('moreMenu');
   const button = document.getElementById('tabMore');
   if (!menu || !button) return;
+  if (window.Tour && !window.Tour.isFinished()) window.Tour.finish();
   const isOpening = menu.classList.contains('hidden');
   menu.classList.toggle('hidden', !isOpening);
   button.setAttribute('aria-expanded', String(isOpening));
