@@ -240,9 +240,7 @@ const TEST_TIME_LIMITS = { easy: 0, medium: 20, hard: 15 };
 let currentResults = null;
 let lastQuickSummary = null;
 let offlineQueue = [];
-let isOnline = navigator.onLine;
 let backendAvailable = false;
-let userAnswers = [];
 let calendarMonth = new Date().getMonth();
 let calendarYear = new Date().getFullYear();
 let selectedCalendarDate = null;
@@ -271,14 +269,6 @@ function lightenHex(hex, amount) {
   const b = Math.min(255, Math.round((n & 0xff) + (255 - (n & 0xff)) * amount));
   return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
 }
-function darkenHex(hex, amount) {
-  const n = parseInt(hex.replace('#', ''), 16);
-  const r = Math.max(0, Math.round(((n >> 16) & 0xff) * (1 - amount)));
-  const g = Math.max(0, Math.round(((n >> 8) & 0xff) * (1 - amount)));
-  const b = Math.max(0, Math.round((n & 0xff) * (1 - amount)));
-  return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
-}
-
 // ---- Apply theme ----
 function resolveTheme(theme) {
   const base = THEME_PRESETS[theme.preset] || THEME_PRESETS.midnight;
@@ -423,16 +413,6 @@ function safeLocalStorageGet(key, defaultValue = null) {
 
 function generateId() {
   return Date.now().toString(36) + Math.random().toString(36).substr(2, 9);
-}
-
-function formatDate(dateStr) {
-  if (!dateStr) return 'No deadline';
-  const date = new Date(dateStr + 'T00:00:00');
-  return date.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric'
-  });
 }
 
 function shuffleArray(array) {
@@ -1010,18 +990,6 @@ function updateSettingsUI() {
 function toggleAccuracyInfo() {
   const info = document.getElementById('accuracyInfo');
   info.classList.toggle('hidden');
-}
-// ============================================================
-// QUIZ TYPE TILES
-// ============================================================
-function toggleQuizTile(event) {
-  // Ignore clicks on the number input — user is editing count
-  const t = event.target;
-  if (t.tagName === 'INPUT' && t.type === 'number') return;
-  
-  const tile = event.currentTarget;
-  const cb = tile.querySelector('input[type="checkbox"]');
-  if (cb) cb.checked = !cb.checked;
 }
 // ============================================================
 // MULTI-FILE HANDLING (shared by Reviewer + Test modes)
@@ -2392,10 +2360,6 @@ function closeNoteEditor() {
   currentEditingNoteIsNew = false;
 }
 
-function closeNoteEditorBackdrop(e) {
-  if (e.target.id === 'noteEditorSheet') closeNoteEditor();
-}
-
 function updateNoteSubjectUI() {
   const dot = document.getElementById('noteSubjectDot');
   const name = document.getElementById('noteSubjectName');
@@ -3318,7 +3282,6 @@ function renderFlashcardBatch() {
   const ratings = getFlashcardRatings();
 
   batch.forEach((card, index) => {
-    const globalIndex = flashcardOffset + index;
     const div = document.createElement('div');
     div.className = 'flashcard reveal-item';
     div.style.animationDelay = (index * 0.05) + 's';
@@ -5724,7 +5687,6 @@ renderThemePresets();
   updateParticlesToggleUI();
   updateSavedCount();
   initQuickSummaryListeners();
-  initAdvancedOptions();
   loadTestHistory();
   restoreTestAttemptPrompt();
 
@@ -6198,39 +6160,6 @@ function recallReviewMissed() {
   recallSessionStats = { easy: 0, hard: 0, forgot: 0 };
   document.getElementById('recallCompleteOverlay').classList.add('hidden');
   renderRecallCard();
-}
-// ============================================================
-// ADVANCED OPTIONS ACCORDION
-// ============================================================
-const ADV_OPTIONS_LS_KEY = 'acadhub_advanced_options_open';
-
-function toggleAdvancedOptions() {
-  const panel = document.getElementById('advancedOptions');
-  const btn = document.getElementById('advancedToggleBtn');
-  const chevron = document.getElementById('advancedToggleChevron');
-  if (!panel || !btn) return;
-  
-  const isOpen = !panel.classList.contains('hidden');
-  const nextOpen = !isOpen;
-  
-  panel.classList.toggle('hidden', !nextOpen);
-  btn.setAttribute('aria-expanded', String(nextOpen));
-  if (chevron) chevron.classList.toggle('rotate-180', nextOpen);
-  
-  safeLocalStorageSet(ADV_OPTIONS_LS_KEY, nextOpen);
-}
-
-function initAdvancedOptions() {
-  const panel = document.getElementById('advancedOptions');
-  const btn = document.getElementById('advancedToggleBtn');
-  const chevron = document.getElementById('advancedToggleChevron');
-  if (!panel || !btn) return;
-  
-  const wasOpen = safeLocalStorageGet(ADV_OPTIONS_LS_KEY, false);
-  
-  panel.classList.toggle('hidden', !wasOpen);
-  btn.setAttribute('aria-expanded', String(wasOpen));
-  if (chevron) chevron.classList.toggle('rotate-180', wasOpen);
 }
 function restartRecallSession() {
   recallQueue = [...recallOriginalQueue];
@@ -7368,15 +7297,6 @@ function daysBetween(dateStr1, dateStr2) {
   const d1 = new Date(dateStr1 + 'T00:00:00');
   const d2 = new Date(dateStr2 + 'T00:00:00');
   return Math.round((d2 - d1) / (24 * 60 * 60 * 1000));
-}
-
-function deadlineUrgencyColor(dateStr, fallback) {
-  if (fallback) return fallback;
-  const diff = daysBetween(todayStr(), dateStr);
-  if (diff < 0) return '#ef4444';      // overdue → red
-  if (diff <= 2) return '#ef4444';     // ≤2 days → red
-  if (diff <= 7) return '#f59e0b';     // ≤7 days → amber
-  return '#10b981';                    // else → green
 }
 
 function formatDeadlineCountdown(dateStr) {
