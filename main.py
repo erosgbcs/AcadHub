@@ -417,12 +417,53 @@ def build_materials(text: str, quiz_types: dict, flashcard_count: int) -> dict:
     return materials
 
 
+async def extract_image_text(raw: bytes, mime_type: str, filename: str) -> str:
+    if not GEMINI_API_KEY:
+        raise HTTPException(503, "Image uploads require Gemini vision to be configured on the server.")
+    body = json.dumps({
+        "contents": [{
+            "parts": [
+                {"text": "Read the study material in this image. Transcribe all legible text, preserve useful structure, and briefly describe diagrams or charts. Return only the extracted study material."},
+                {"inline_data": {"mime_type": mime_type, "data": base64.b64encode(raw).decode("ascii")}},
+            ],
+        }],
+        "generationConfig": {"temperature": 0.1},
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        f"{GEMINI_URL}?key={urllib.parse.quote(GEMINI_API_KEY)}",
+        data=body,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+
+    def call():
+        try:
+            with urllib.request.urlopen(req, timeout=45) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="ignore")
+            raise HTTPException(502, f"Could not read image {filename}: {detail[:300]}") from exc
+        except (urllib.error.URLError, TimeoutError) as exc:
+            raise HTTPException(502, f"Could not reach image reader for {filename}.") from exc
+
+    response = await asyncio.to_thread(call)
+    try:
+        text = response["candidates"][0]["content"]["parts"][0]["text"].strip()
+    except (KeyError, IndexError, TypeError, AttributeError) as exc:
+        raise HTTPException(502, f"Image reader returned no content for {filename}.") from exc
+    if not text:
+        raise HTTPException(400, f"No readable study material was found in {filename}.")
+    return text
+
+
 async def read_notes(notes: str | None, files: list[UploadFile] | None) -> str:
     chunks = [clean_text(notes or "")]
     for f in (files or []):
         if not f or not f.filename:
             continue
         raw = await f.read()
+        if len(raw) > 10 * 1024 * 1024:
+            raise HTTPException(413, f"{f.filename} exceeds the 10 MB upload limit.")
         fn = (f.filename or "").lower()
         if fn.endswith((".txt", ".md", ".rtf", ".html", ".htm")):
             chunks.append(re.sub(r"<[^>]+>", " ", raw.decode("utf-8", errors="ignore")))
@@ -440,6 +481,12 @@ async def read_notes(notes: str | None, files: list[UploadFile] | None) -> str:
                 chunks.append("\n".join(p.text for p in doc.paragraphs))
             except Exception as exc:
                 raise HTTPException(400, f"Could not read DOCX: {f.filename}") from exc
+        elif fn.endswith(".png"):
+            chunks.append(await extract_image_text(raw, "image/png", f.filename))
+        elif fn.endswith((".jpg", ".jpeg")):
+            chunks.append(await extract_image_text(raw, "image/jpeg", f.filename))
+        elif fn.endswith(".webp"):
+            chunks.append(await extract_image_text(raw, "image/webp", f.filename))
     text = clean_text(" ".join(chunks))
     if not text:
         raise HTTPException(400, "Please provide notes or a readable document.")
@@ -693,8 +740,8 @@ async def generate_reviewer(
     use_internet: bool = Form(False),
     enrich_count: int = Form(5),
 ):
-    text = await read_notes(notes, file)
     uid, email, credits_left = check_usage(request, "reviewer")
+    text = await read_notes(notes, file)
     started = time.time()
     result = await generate_with_ai(text, parse_quiz_types(quiz_types), max(1, min(num_flashcards, 50)))
     new_used, limit = record_usage(uid, email, "reviewer", result.get("_provider"), int((time.time() - started) * 1000))
@@ -711,8 +758,8 @@ async def summary(
     notes: str | None = Form(None),
     file: list[UploadFile] = File(default=[]),
 ):
-    text = await read_notes(notes, file)
     uid, email, credits_left = check_usage(request, "summary")
+    text = await read_notes(notes, file)
     started = time.time()
     summary_list = await generate_summary_ai(text)
     provider = "gemini" if GEMINI_API_KEY else ("groq" if GROQ_API_KEY else None)
@@ -735,8 +782,8 @@ async def generate_test(
     question_types: str | None = Form(None),
     topic: str | None = Form(None),
 ):
-    text = await read_notes(notes, file)
     uid, email, credits_left = check_usage(request, "test")
+    text = await read_notes(notes, file)
     default_count = {"easy": 8, "medium": 15, "hard": 26}.get(difficulty, 8)
     count = max(1, min(question_count or default_count, 30))
     requested_types = []

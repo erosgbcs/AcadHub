@@ -240,9 +240,7 @@ const TEST_TIME_LIMITS = { easy: 0, medium: 20, hard: 15 };
 let currentResults = null;
 let lastQuickSummary = null;
 let offlineQueue = [];
-let isOnline = navigator.onLine;
 let backendAvailable = false;
-let userAnswers = [];
 let calendarMonth = new Date().getMonth();
 let calendarYear = new Date().getFullYear();
 let selectedCalendarDate = null;
@@ -271,14 +269,6 @@ function lightenHex(hex, amount) {
   const b = Math.min(255, Math.round((n & 0xff) + (255 - (n & 0xff)) * amount));
   return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
 }
-function darkenHex(hex, amount) {
-  const n = parseInt(hex.replace('#', ''), 16);
-  const r = Math.max(0, Math.round(((n >> 16) & 0xff) * (1 - amount)));
-  const g = Math.max(0, Math.round(((n >> 8) & 0xff) * (1 - amount)));
-  const b = Math.max(0, Math.round((n & 0xff) * (1 - amount)));
-  return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
-}
-
 // ---- Apply theme ----
 function resolveTheme(theme) {
   const base = THEME_PRESETS[theme.preset] || THEME_PRESETS.midnight;
@@ -423,16 +413,6 @@ function safeLocalStorageGet(key, defaultValue = null) {
 
 function generateId() {
   return Date.now().toString(36) + Math.random().toString(36).substr(2, 9);
-}
-
-function formatDate(dateStr) {
-  if (!dateStr) return 'No deadline';
-  const date = new Date(dateStr + 'T00:00:00');
-  return date.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric'
-  });
 }
 
 function shuffleArray(array) {
@@ -750,6 +730,8 @@ function switchTab(tab) {
     return;
   }
 
+  closeMoreMenu();
+
   // Play tab switch sound (skip if it's a re-render of the same tab)
   if (currentTab !== tab) SoundEngine.play('swipe');
 
@@ -770,6 +752,8 @@ const viewMap = {
   'notes': 'viewNotes',
   'reviewer': 'viewReviewer',
   'library': 'viewLibrary',
+  'converter': 'viewConverter',
+  'subjectLibrary': 'viewSubjectLibrary',
   'test': 'viewTest',
   'calendar': 'viewCalendar'
 };
@@ -794,6 +778,8 @@ const tabMap = {
   'notes': 'tabNotes',
   'reviewer': 'tabReviewer',
   'library': 'tabLibrary',
+  'converter': 'tabMore',
+  'subjectLibrary': 'tabMore',
   'test': 'tabTest',
   'calendar': 'tabCalendar'
 };
@@ -814,7 +800,42 @@ const tabMap = {
   if (tab === 'calendar') renderCalendar();
   if (tab === 'notes') { renderNotesList(); renderSubjectFilters(); }
   if (tab === 'reviewer') updateSavedCount();
+  if (tab === 'converter') updateConverterAccept();
+  if (tab === 'subjectLibrary') renderSubjectLibrary();
 }
+
+function toggleMoreMenu() {
+  const menu = document.getElementById('moreMenu');
+  const button = document.getElementById('tabMore');
+  if (!menu || !button) return;
+  const isOpening = menu.classList.contains('hidden');
+  menu.classList.toggle('hidden', !isOpening);
+  button.setAttribute('aria-expanded', String(isOpening));
+}
+
+function closeMoreMenu() {
+  document.getElementById('moreMenu')?.classList.add('hidden');
+  document.getElementById('tabMore')?.setAttribute('aria-expanded', 'false');
+}
+
+function openMoreSettings() {
+  closeMoreMenu();
+  toggleSettingsModal();
+}
+
+function openMoreTool(tab) {
+  closeMoreMenu();
+  switchTab(tab);
+}
+
+document.addEventListener('click', event => {
+  const target = event.target;
+  if (target instanceof Element && !target.closest('#moreMenu, #tabMore')) closeMoreMenu();
+});
+
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') closeMoreMenu();
+});
 
 // ============================================================
 // REVIEWER PANE TOGGLE (Generate | Saved)
@@ -1012,23 +1033,11 @@ function toggleAccuracyInfo() {
   info.classList.toggle('hidden');
 }
 // ============================================================
-// QUIZ TYPE TILES
-// ============================================================
-function toggleQuizTile(event) {
-  // Ignore clicks on the number input — user is editing count
-  const t = event.target;
-  if (t.tagName === 'INPUT' && t.type === 'number') return;
-  
-  const tile = event.currentTarget;
-  const cb = tile.querySelector('input[type="checkbox"]');
-  if (cb) cb.checked = !cb.checked;
-}
-// ============================================================
 // MULTI-FILE HANDLING (shared by Reviewer + Test modes)
 // ============================================================
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 const MAX_FILES = 10;
-const ALLOWED_EXTENSIONS = ['.pdf', '.docx', '.txt', '.md', '.rtf', '.html', '.htm'];
+const ALLOWED_EXTENSIONS = ['.pdf', '.docx', '.txt', '.md', '.rtf', '.html', '.htm', '.png', '.jpg', '.jpeg', '.webp'];
 
 const fileStore = {
   reviewer: [],
@@ -1118,17 +1127,22 @@ function renderFileList(mode) {
   files.forEach((file, index) => {
     const item = document.createElement('div');
     item.className = 'flex items-center gap-2 px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-xs';
-    item.innerHTML = `
-      <i class="fa-solid fa-file-lines text-indigo-400 shrink-0"></i>
-      <span class="truncate flex-1">${file.name}</span>
-      <span class="opacity-50 shrink-0">${(file.size / 1024).toFixed(0)} KB</span>
-      <button type="button"
-              onclick="removeFile('${mode}', ${index})"
-              class="text-rose-400 hover:text-rose-300 shrink-0 btn-hover"
-              title="Remove">
-        <i class="fa-solid fa-xmark"></i>
-      </button>
-    `;
+    const icon = document.createElement('i');
+    icon.className = 'fa-solid fa-file-lines text-indigo-400 shrink-0';
+    const name = document.createElement('span');
+    name.className = 'truncate flex-1';
+    name.textContent = file.name;
+    const size = document.createElement('span');
+    size.className = 'opacity-50 shrink-0';
+    size.textContent = `${(file.size / 1024).toFixed(0)} KB`;
+    const removeButton = document.createElement('button');
+    removeButton.type = 'button';
+    removeButton.className = 'text-rose-400 hover:text-rose-300 shrink-0 btn-hover';
+    removeButton.title = 'Remove';
+    removeButton.setAttribute('aria-label', `Remove ${file.name}`);
+    removeButton.innerHTML = '<i class="fa-solid fa-xmark"></i>';
+    removeButton.addEventListener('click', () => removeFile(mode, index));
+    item.append(icon, name, size, removeButton);
     list.appendChild(item);
   });
 }
@@ -2392,10 +2406,6 @@ function closeNoteEditor() {
   currentEditingNoteIsNew = false;
 }
 
-function closeNoteEditorBackdrop(e) {
-  if (e.target.id === 'noteEditorSheet') closeNoteEditor();
-}
-
 function updateNoteSubjectUI() {
   const dot = document.getElementById('noteSubjectDot');
   const name = document.getElementById('noteSubjectName');
@@ -3318,7 +3328,6 @@ function renderFlashcardBatch() {
   const ratings = getFlashcardRatings();
 
   batch.forEach((card, index) => {
-    const globalIndex = flashcardOffset + index;
     const div = document.createElement('div');
     div.className = 'flashcard reveal-item';
     div.style.animationDelay = (index * 0.05) + 's';
@@ -4928,14 +4937,14 @@ let previewDebounceTimer = null;
 
 async function requestSummaryOnly() {
   const notes = document.getElementById('studyNotes').value.trim();
-  const fileInput = document.getElementById('fileInput');
-  const hasFile = fileInput.files.length > 0;
+  const selectedFiles = fileStore.reviewer;
+  const hasFile = selectedFiles.length > 0;
 
   if (!notes && !hasFile) return null;
 
   const formData = new FormData();
   if (notes) formData.append('notes', notes);
-  if (hasFile) formData.append('file', fileInput.files[0]);
+  selectedFiles.forEach(file => formData.append('file', file, file.name));
 
   const result = await apiCall(API_ENDPOINTS.summary, { formData });
   return Array.isArray(result.summary) ? result.summary : [];
@@ -4960,8 +4969,7 @@ function renderQuickSummaryList(summary, targetId) {
 
 async function quickSummarize() {
   const notes = document.getElementById('studyNotes').value.trim();
-  const fileInput = document.getElementById('fileInput');
-  const hasFile = fileInput.files.length > 0;
+  const hasFile = fileStore.reviewer.length > 0;
 
   if (!notes && !hasFile) {
     showNotification('Please paste notes or upload a document first.', 'warning');
@@ -4976,8 +4984,7 @@ async function quickSummarize() {
 
 async function runQuickSummarize() {
   const notes = document.getElementById('studyNotes').value.trim();
-  const fileInput = document.getElementById('fileInput');
-  const hasFile = fileInput.files.length > 0;
+  const hasFile = fileStore.reviewer.length > 0;
 
   if (!notes && !hasFile) {
     showNotification('Please paste notes or upload a document first.', 'warning');
@@ -5035,8 +5042,7 @@ function scheduleLivePreview() {
 
 async function runLivePreview() {
   const notes = document.getElementById('studyNotes').value.trim();
-  const fileInput = document.getElementById('fileInput');
-  const hasFile = fileInput.files.length > 0;
+  const hasFile = fileStore.reviewer.length > 0;
 
   if (!notes && !hasFile) {
     document.getElementById('previewSummaryBox').classList.add('hidden');
@@ -5724,7 +5730,6 @@ renderThemePresets();
   updateParticlesToggleUI();
   updateSavedCount();
   initQuickSummaryListeners();
-  initAdvancedOptions();
   loadTestHistory();
   restoreTestAttemptPrompt();
 
@@ -6198,39 +6203,6 @@ function recallReviewMissed() {
   recallSessionStats = { easy: 0, hard: 0, forgot: 0 };
   document.getElementById('recallCompleteOverlay').classList.add('hidden');
   renderRecallCard();
-}
-// ============================================================
-// ADVANCED OPTIONS ACCORDION
-// ============================================================
-const ADV_OPTIONS_LS_KEY = 'acadhub_advanced_options_open';
-
-function toggleAdvancedOptions() {
-  const panel = document.getElementById('advancedOptions');
-  const btn = document.getElementById('advancedToggleBtn');
-  const chevron = document.getElementById('advancedToggleChevron');
-  if (!panel || !btn) return;
-  
-  const isOpen = !panel.classList.contains('hidden');
-  const nextOpen = !isOpen;
-  
-  panel.classList.toggle('hidden', !nextOpen);
-  btn.setAttribute('aria-expanded', String(nextOpen));
-  if (chevron) chevron.classList.toggle('rotate-180', nextOpen);
-  
-  safeLocalStorageSet(ADV_OPTIONS_LS_KEY, nextOpen);
-}
-
-function initAdvancedOptions() {
-  const panel = document.getElementById('advancedOptions');
-  const btn = document.getElementById('advancedToggleBtn');
-  const chevron = document.getElementById('advancedToggleChevron');
-  if (!panel || !btn) return;
-  
-  const wasOpen = safeLocalStorageGet(ADV_OPTIONS_LS_KEY, false);
-  
-  panel.classList.toggle('hidden', !wasOpen);
-  btn.setAttribute('aria-expanded', String(wasOpen));
-  if (chevron) chevron.classList.toggle('rotate-180', wasOpen);
 }
 function restartRecallSession() {
   recallQueue = [...recallOriginalQueue];
@@ -7368,15 +7340,6 @@ function daysBetween(dateStr1, dateStr2) {
   const d1 = new Date(dateStr1 + 'T00:00:00');
   const d2 = new Date(dateStr2 + 'T00:00:00');
   return Math.round((d2 - d1) / (24 * 60 * 60 * 1000));
-}
-
-function deadlineUrgencyColor(dateStr, fallback) {
-  if (fallback) return fallback;
-  const diff = daysBetween(todayStr(), dateStr);
-  if (diff < 0) return '#ef4444';      // overdue → red
-  if (diff <= 2) return '#ef4444';     // ≤2 days → red
-  if (diff <= 7) return '#f59e0b';     // ≤7 days → amber
-  return '#10b981';                    // else → green
 }
 
 function formatDeadlineCountdown(dateStr) {

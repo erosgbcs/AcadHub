@@ -1,7 +1,11 @@
-const CACHE_NAME = 'acadhub-v30';
+const CACHE_NAME = 'acadhub-v31';
 const STATIC_ASSETS = [
   './',
   './index.html',
+  './manifest.json',
+  './icon-192.png',
+  './icon-512.png',
+  './apple-touch-icon.png',
   './style.css?v=2',
   './tailwind-build.css',
   './animations.js',
