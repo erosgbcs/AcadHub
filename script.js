@@ -5992,6 +5992,7 @@ function toggleSettingsModal() {
     syncThemeControls();
     renderThemePresets();
     updateVolumeSliderUI();
+    if (typeof refreshLibraryBackupSettings === 'function') refreshLibraryBackupSettings();
   }
 }
 
