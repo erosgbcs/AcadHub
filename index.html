@@ -12,7 +12,7 @@
   <!-- Font Awesome -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 
   <!-- Google Font Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -111,12 +111,6 @@
       <i id="userIcon" class="fa-solid fa-user text-xs"></i>
     </button>
 
-    <button onclick="toggleSettingsModal()"
-            class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/10 flex items-center justify-center hover:bg-white/20 transition btn-hover"
-            title="Settings">
-      <i class="fa-solid fa-gear text-xs"></i>
-    </button>
-
     <!-- Status dot hidden on mobile to save space -->
     <span id="backendStatus" class="status-dot checking hidden sm:inline-block" title="Checking connection…" aria-label="Backend status"></span>
   </div>
@@ -143,6 +137,22 @@
   <button id="tabCalendar" onclick="switchTab('calendar')" class="flex-1 py-1.5 sm:py-2 rounded-xl text-[10px] sm:text-xs font-semibold transition tab-inactive btn-hover flex flex-col items-center justify-center gap-0.5">
     <i class="fa-solid fa-calendar-days text-base sm:text-lg"></i>
     <span>Calendar</span>
+  </button>
+  <button id="tabMore" onclick="toggleMoreMenu()" aria-expanded="false" aria-controls="moreMenu" class="flex-1 py-1.5 sm:py-2 rounded-xl text-[10px] sm:text-xs font-semibold transition tab-inactive btn-hover flex flex-col items-center justify-center gap-0.5">
+    <i class="fa-solid fa-ellipsis text-base sm:text-lg"></i>
+    <span>More</span>
+  </button>
+</div>
+
+<div id="moreMenu" class="hidden fixed z-[55] more-menu" role="menu" aria-labelledby="tabMore">
+  <button type="button" role="menuitem" onclick="openMoreSettings()" class="more-menu-item">
+    <i class="fa-solid fa-gear"></i><span>Settings</span>
+  </button>
+  <button type="button" role="menuitem" onclick="openMoreTool('converter')" class="more-menu-item">
+    <i class="fa-solid fa-arrows-rotate"></i><span>File converter</span>
+  </button>
+  <button type="button" role="menuitem" onclick="openMoreTool('subjectLibrary')" class="more-menu-item">
+    <i class="fa-solid fa-book-bookmark"></i><span>Subject library</span>
   </button>
 </div>
 
@@ -522,8 +532,8 @@
         <i class="fa-solid fa-cloud-arrow-up text-xl text-indigo-400"></i>
       </div>
       <p class="text-xs font-semibold" id="fileNameDisplay">Drop files or click to browse</p>
-      <p class="text-[10px] opacity-50 mt-1">PDF, DOCX, TXT · up to 10 files</p>
-      <input id="fileInput" type="file" accept=".pdf,.docx,.txt,application/pdf" multiple onchange="updateFileName(this)" />
+      <p class="text-[10px] opacity-50 mt-1">PDF, DOCX, TXT, PNG, JPG, WEBP · up to 10 files</p>
+      <input id="fileInput" type="file" accept=".pdf,.docx,.txt,.md,.rtf,.html,.htm,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp" multiple onchange="updateFileName(this)" />
     </label>
 
     <div id="fileListContainer" class="hidden mt-2 space-y-1"></div>
@@ -1184,8 +1194,8 @@
                 <i class="fa-solid fa-cloud-arrow-up text-lg sm:text-2xl text-indigo-400"></i>
               </div>
               <p class="text-xs sm:text-sm" id="testFileNameDisplay">Drop files or click to browse</p>
-              <p class="text-xs opacity-50">PDF, DOCX, TXT · up to 10 files</p>
-              <input id="testFileInput" type="file" accept=".pdf,.docx,.txt,application/pdf" multiple onchange="updateTestFileName(this)" />
+              <p class="text-xs opacity-50">PDF, DOCX, TXT, PNG, JPG, WEBP · up to 10 files</p>
+              <input id="testFileInput" type="file" accept=".pdf,.docx,.txt,.md,.rtf,.html,.htm,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp" multiple onchange="updateTestFileName(this)" />
             </label>
 
             <div id="testFileListContainer" class="hidden mt-2 space-y-1"></div>
@@ -1327,6 +1337,55 @@
             <span id="calendarUpcomingCount" class="text-xs opacity-60">0 items</span>
           </div>
           <div id="calendarUpcomingList" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <div id="viewConverter" class="hidden space-y-4 sm:space-y-6">
+        <div class="glass-card">
+          <h2 class="text-lg sm:text-xl font-bold mb-2"><i class="fa-solid fa-arrows-rotate text-indigo-400 mr-2"></i>File converter</h2>
+          <p class="text-xs opacity-60 mb-4">Convert locally in your browser. DOCX conversions preserve readable text, not original layout or styling.</p>
+          <label for="converterMode" class="block text-xs font-semibold mb-1">Conversion</label>
+          <select id="converterMode" onchange="updateConverterAccept()" class="w-full py-2 px-3 bg-white/10 border border-white/10 rounded-xl text-sm mb-3">
+            <option value="imagesToPdf">Images to PDF</option>
+            <option value="docxToPdf">DOCX to PDF</option>
+            <option value="pdfToImages">PDF to images (ZIP)</option>
+            <option value="pdfToDocx">PDF to DOCX</option>
+          </select>
+          <label for="converterInput" class="block text-xs font-semibold mb-1">Choose file(s)</label>
+          <input id="converterInput" type="file" class="w-full text-xs mb-4" accept=".png,.jpg,.jpeg,.webp" multiple />
+          <button id="convertButton" type="button" onclick="convertSelectedFiles()" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold btn-hover">
+            <i class="fa-solid fa-wand-magic-sparkles mr-2"></i>Convert and download
+          </button>
+          <p id="converterStatus" class="text-xs opacity-60 text-center mt-3" aria-live="polite"></p>
+        </div>
+      </div>
+
+      <div id="viewSubjectLibrary" class="hidden space-y-4 sm:space-y-6">
+        <div class="glass-card">
+          <h2 class="text-lg sm:text-xl font-bold mb-2"><i class="fa-solid fa-book-bookmark text-indigo-400 mr-2"></i>Subject library</h2>
+          <p class="text-xs opacity-60 mb-4">Keep subject notes, pictures, and reference files on this device.</p>
+          <form id="libraryResourceForm" onsubmit="saveLibraryResource(event)" class="space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label class="text-xs font-semibold">Subject
+                <input id="librarySubjectInput" type="text" maxlength="60" required placeholder="e.g. Biology" class="w-full mt-1 text-sm" />
+              </label>
+              <label class="text-xs font-semibold">Title
+                <input id="libraryTitleInput" type="text" maxlength="100" required placeholder="e.g. Cell structure" class="w-full mt-1 text-sm" />
+              </label>
+            </div>
+            <label for="libraryTextInput" class="block text-xs font-semibold">Text or notes</label>
+            <textarea id="libraryTextInput" rows="4" placeholder="Add subject information or leave blank to save a file." class="w-full text-sm"></textarea>
+            <label for="libraryFileInput" class="block text-xs font-semibold">File or picture (optional)</label>
+            <input id="libraryFileInput" type="file" accept=".pdf,.docx,.txt,.md,.rtf,.html,.htm,.png,.jpg,.jpeg,.webp" class="w-full text-xs" />
+            <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold btn-hover">
+              <i class="fa-solid fa-plus mr-2"></i>Save to library
+            </button>
+          </form>
+        </div>
+        <div class="glass-card">
+          <label for="librarySearchInput" class="block text-xs font-semibold mb-2">Find saved material</label>
+          <input id="librarySearchInput" type="search" oninput="renderSubjectLibrary()" placeholder="Search title, subject, or text..." class="w-full text-sm mb-3" />
+          <div id="libraryResourceList" class="space-y-3" aria-live="polite"></div>
         </div>
       </div>
 
@@ -1947,9 +2006,13 @@
   <!-- ===== CUSTOM JS ===== -->
   <script src="animations.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="sounds.js"></script>
   <script src="particles.js"></script>
   <script src="script.js"></script>
+  <script src="tools.js"></script>
   <script src="tour.js"></script>
 
   <!-- ===== SERVICE WORKER (offline support) ===== -->

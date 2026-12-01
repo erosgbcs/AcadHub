@@ -730,6 +730,8 @@ function switchTab(tab) {
     return;
   }
 
+  closeMoreMenu();
+
   // Play tab switch sound (skip if it's a re-render of the same tab)
   if (currentTab !== tab) SoundEngine.play('swipe');
 
@@ -750,6 +752,8 @@ const viewMap = {
   'notes': 'viewNotes',
   'reviewer': 'viewReviewer',
   'library': 'viewLibrary',
+  'converter': 'viewConverter',
+  'subjectLibrary': 'viewSubjectLibrary',
   'test': 'viewTest',
   'calendar': 'viewCalendar'
 };
@@ -774,6 +778,8 @@ const tabMap = {
   'notes': 'tabNotes',
   'reviewer': 'tabReviewer',
   'library': 'tabLibrary',
+  'converter': 'tabMore',
+  'subjectLibrary': 'tabMore',
   'test': 'tabTest',
   'calendar': 'tabCalendar'
 };
@@ -794,7 +800,42 @@ const tabMap = {
   if (tab === 'calendar') renderCalendar();
   if (tab === 'notes') { renderNotesList(); renderSubjectFilters(); }
   if (tab === 'reviewer') updateSavedCount();
+  if (tab === 'converter') updateConverterAccept();
+  if (tab === 'subjectLibrary') renderSubjectLibrary();
 }
+
+function toggleMoreMenu() {
+  const menu = document.getElementById('moreMenu');
+  const button = document.getElementById('tabMore');
+  if (!menu || !button) return;
+  const isOpening = menu.classList.contains('hidden');
+  menu.classList.toggle('hidden', !isOpening);
+  button.setAttribute('aria-expanded', String(isOpening));
+}
+
+function closeMoreMenu() {
+  document.getElementById('moreMenu')?.classList.add('hidden');
+  document.getElementById('tabMore')?.setAttribute('aria-expanded', 'false');
+}
+
+function openMoreSettings() {
+  closeMoreMenu();
+  toggleSettingsModal();
+}
+
+function openMoreTool(tab) {
+  closeMoreMenu();
+  switchTab(tab);
+}
+
+document.addEventListener('click', event => {
+  const target = event.target;
+  if (target instanceof Element && !target.closest('#moreMenu, #tabMore')) closeMoreMenu();
+});
+
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') closeMoreMenu();
+});
 
 // ============================================================
 // REVIEWER PANE TOGGLE (Generate | Saved)
@@ -996,7 +1037,7 @@ function toggleAccuracyInfo() {
 // ============================================================
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 const MAX_FILES = 10;
-const ALLOWED_EXTENSIONS = ['.pdf', '.docx', '.txt', '.md', '.rtf', '.html', '.htm'];
+const ALLOWED_EXTENSIONS = ['.pdf', '.docx', '.txt', '.md', '.rtf', '.html', '.htm', '.png', '.jpg', '.jpeg', '.webp'];
 
 const fileStore = {
   reviewer: [],
@@ -1086,17 +1127,22 @@ function renderFileList(mode) {
   files.forEach((file, index) => {
     const item = document.createElement('div');
     item.className = 'flex items-center gap-2 px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-xs';
-    item.innerHTML = `
-      <i class="fa-solid fa-file-lines text-indigo-400 shrink-0"></i>
-      <span class="truncate flex-1">${file.name}</span>
-      <span class="opacity-50 shrink-0">${(file.size / 1024).toFixed(0)} KB</span>
-      <button type="button"
-              onclick="removeFile('${mode}', ${index})"
-              class="text-rose-400 hover:text-rose-300 shrink-0 btn-hover"
-              title="Remove">
-        <i class="fa-solid fa-xmark"></i>
-      </button>
-    `;
+    const icon = document.createElement('i');
+    icon.className = 'fa-solid fa-file-lines text-indigo-400 shrink-0';
+    const name = document.createElement('span');
+    name.className = 'truncate flex-1';
+    name.textContent = file.name;
+    const size = document.createElement('span');
+    size.className = 'opacity-50 shrink-0';
+    size.textContent = `${(file.size / 1024).toFixed(0)} KB`;
+    const removeButton = document.createElement('button');
+    removeButton.type = 'button';
+    removeButton.className = 'text-rose-400 hover:text-rose-300 shrink-0 btn-hover';
+    removeButton.title = 'Remove';
+    removeButton.setAttribute('aria-label', `Remove ${file.name}`);
+    removeButton.innerHTML = '<i class="fa-solid fa-xmark"></i>';
+    removeButton.addEventListener('click', () => removeFile(mode, index));
+    item.append(icon, name, size, removeButton);
     list.appendChild(item);
   });
 }
@@ -4891,14 +4937,14 @@ let previewDebounceTimer = null;
 
 async function requestSummaryOnly() {
   const notes = document.getElementById('studyNotes').value.trim();
-  const fileInput = document.getElementById('fileInput');
-  const hasFile = fileInput.files.length > 0;
+  const selectedFiles = fileStore.reviewer;
+  const hasFile = selectedFiles.length > 0;
 
   if (!notes && !hasFile) return null;
 
   const formData = new FormData();
   if (notes) formData.append('notes', notes);
-  if (hasFile) formData.append('file', fileInput.files[0]);
+  selectedFiles.forEach(file => formData.append('file', file, file.name));
 
   const result = await apiCall(API_ENDPOINTS.summary, { formData });
   return Array.isArray(result.summary) ? result.summary : [];
@@ -4923,8 +4969,7 @@ function renderQuickSummaryList(summary, targetId) {
 
 async function quickSummarize() {
   const notes = document.getElementById('studyNotes').value.trim();
-  const fileInput = document.getElementById('fileInput');
-  const hasFile = fileInput.files.length > 0;
+  const hasFile = fileStore.reviewer.length > 0;
 
   if (!notes && !hasFile) {
     showNotification('Please paste notes or upload a document first.', 'warning');
@@ -4939,8 +4984,7 @@ async function quickSummarize() {
 
 async function runQuickSummarize() {
   const notes = document.getElementById('studyNotes').value.trim();
-  const fileInput = document.getElementById('fileInput');
-  const hasFile = fileInput.files.length > 0;
+  const hasFile = fileStore.reviewer.length > 0;
 
   if (!notes && !hasFile) {
     showNotification('Please paste notes or upload a document first.', 'warning');
@@ -4998,8 +5042,7 @@ function scheduleLivePreview() {
 
 async function runLivePreview() {
   const notes = document.getElementById('studyNotes').value.trim();
-  const fileInput = document.getElementById('fileInput');
-  const hasFile = fileInput.files.length > 0;
+  const hasFile = fileStore.reviewer.length > 0;
 
   if (!notes && !hasFile) {
     document.getElementById('previewSummaryBox').classList.add('hidden');
