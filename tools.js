@@ -182,6 +182,20 @@ async function initializeLibraryBackups() {
   return libraryBackupInitialization;
 }
 
+async function refreshLibraryBackupSettings() {
+  const toggle = document.getElementById('libraryAutoBackupToggle');
+  const status = document.getElementById('libraryBackupStatus');
+  try {
+    if (toggle) toggle.checked = isLibraryAutoBackupEnabled();
+    await initializeLibraryBackups();
+    if (toggle) toggle.checked = isLibraryAutoBackupEnabled();
+    await updateLibraryBackupStatus();
+  } catch (error) {
+    console.error('Could not refresh library backup settings:', error);
+    if (status) status.textContent = error.message || 'Could not load backup settings.';
+  }
+}
+
 async function setLibraryAutoBackup(enabled) {
   const toggle = document.getElementById('libraryAutoBackupToggle');
   try {
@@ -730,8 +744,10 @@ function appendLibraryChatMessage(role, message, sources = []) {
   const heading = document.createElement('p');
   heading.className = 'text-[10px] uppercase tracking-wide opacity-50 mb-1';
   heading.textContent = role === 'user' ? 'You' : 'AI';
-  const content = document.createElement('p');
-  content.textContent = message;
+  const content = document.createElement(role === 'user' ? 'p' : 'div');
+  content.className = role === 'user' ? 'whitespace-pre-wrap' : 'chat-rich-content';
+  if (role === 'user') content.textContent = message;
+  else renderChatMarkdown(content, message);
   wrapper.append(heading, content);
   if (sources.length) {
     const sourceList = document.createElement('p');
@@ -744,9 +760,170 @@ function appendLibraryChatMessage(role, message, sources = []) {
   container.scrollTop = container.scrollHeight;
 }
 
+function appendInlineChatMarkdown(parent, text) {
+  const pattern = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~|`([^`]+)`|\*([^*\n]+)\*|_([^_\n]+)_/g;
+  let cursor = 0;
+  let match;
+  while ((match = pattern.exec(text))) {
+    if (match.index > cursor) parent.appendChild(document.createTextNode(text.slice(cursor, match.index)));
+    let element;
+    if (match[1]) {
+      try {
+        const url = new URL(match[2]);
+        if (url.protocol === 'https:' || url.protocol === 'http:') {
+          element = document.createElement('a');
+          element.href = url.href;
+          element.target = '_blank';
+          element.rel = 'noopener noreferrer';
+          element.textContent = match[1];
+        }
+      } catch (error) {
+        console.warn('Skipped an invalid link in an AI response:', error);
+      }
+    } else if (match[3] || match[4]) {
+      element = document.createElement('strong');
+      element.textContent = match[3] || match[4];
+    } else if (match[5]) {
+      element = document.createElement('del');
+      element.textContent = match[5];
+    } else if (match[6]) {
+      element = document.createElement('code');
+      element.textContent = match[6];
+    } else {
+      element = document.createElement('em');
+      element.textContent = match[7] || match[8];
+    }
+    if (element) parent.appendChild(element);
+    else parent.appendChild(document.createTextNode(match[0]));
+    cursor = pattern.lastIndex;
+  }
+  if (cursor < text.length) parent.appendChild(document.createTextNode(text.slice(cursor)));
+}
+
+function renderChatMarkdown(container, markdown) {
+  const lines = String(markdown || '').replace(/\r\n?/g, '\n').split('\n');
+  let paragraph = [];
+  let list = null;
+  let listType = '';
+
+  const flushParagraph = () => {
+    if (!paragraph.length) return;
+    const block = document.createElement('p');
+    appendInlineChatMarkdown(block, paragraph.join(' '));
+    container.appendChild(block);
+    paragraph = [];
+  };
+  const closeList = () => {
+    list = null;
+    listType = '';
+  };
+
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index];
+    const fence = line.match(/^\s*```/);
+    if (fence) {
+      flushParagraph();
+      closeList();
+      const codeLines = [];
+      index++;
+      while (index < lines.length && !/^\s*```/.test(lines[index])) {
+        codeLines.push(lines[index]);
+        index++;
+      }
+      const pre = document.createElement('pre');
+      const code = document.createElement('code');
+      code.textContent = codeLines.join('\n');
+      pre.appendChild(code);
+      container.appendChild(pre);
+      continue;
+    }
+
+    if (!line.trim()) {
+      flushParagraph();
+      closeList();
+      continue;
+    }
+
+    const heading = line.match(/^(#{1,4})\s+(.+)$/);
+    if (heading) {
+      flushParagraph();
+      closeList();
+      const block = document.createElement(`h${Math.min(heading[1].length + 1, 5)}`);
+      appendInlineChatMarkdown(block, heading[2]);
+      container.appendChild(block);
+      continue;
+    }
+
+    if (/^\s*>\s?/.test(line)) {
+      flushParagraph();
+      closeList();
+      const quoteLines = [];
+      while (index < lines.length && /^\s*>\s?/.test(lines[index])) {
+        quoteLines.push(lines[index].replace(/^\s*>\s?/, '').trim());
+        index++;
+      }
+      index--;
+      const quote = document.createElement('blockquote');
+      appendInlineChatMarkdown(quote, quoteLines.join(' '));
+      container.appendChild(quote);
+      continue;
+    }
+
+    const unorderedItem = line.match(/^\s*[-*+]\s+(.+)$/);
+    const orderedItem = line.match(/^\s*\d+[.)]\s+(.+)$/);
+    const item = unorderedItem || orderedItem;
+    if (item) {
+      flushParagraph();
+      const nextType = orderedItem ? 'ol' : 'ul';
+      if (listType !== nextType) closeList();
+      if (!list) {
+        list = document.createElement(nextType);
+        container.appendChild(list);
+        listType = nextType;
+      }
+      const listItem = document.createElement('li');
+      appendInlineChatMarkdown(listItem, item[1]);
+      list.appendChild(listItem);
+      continue;
+    }
+
+    closeList();
+    paragraph.push(line.trim());
+  }
+  flushParagraph();
+}
+
+function clearLibraryChatHistory() {
+  if (libraryChatBusy) return;
+  const messages = document.getElementById('libraryChatMessages');
+  if (!messages) return;
+  messages.replaceChildren();
+  const welcome = document.createElement('div');
+  welcome.className = 'chat-welcome';
+  const icon = document.createElement('span');
+  icon.className = 'chat-welcome-icon';
+  const sparkle = document.createElement('i');
+  sparkle.className = 'fa-solid fa-sparkles';
+  sparkle.setAttribute('aria-hidden', 'true');
+  icon.appendChild(sparkle);
+  const copy = document.createElement('div');
+  const title = document.createElement('p');
+  title.className = 'font-semibold';
+  title.textContent = 'What would you like to learn?';
+  const hint = document.createElement('p');
+  hint.className = 'text-xs opacity-60 mt-1';
+  hint.textContent = 'Ask about a topic in your saved library, such as “What is science?”';
+  copy.append(title, hint);
+  welcome.append(icon, copy);
+  messages.appendChild(welcome);
+  messages.scrollTop = 0;
+  showNotification('Chat history cleared.', 'success');
+}
+
 async function runLibraryChat(question) {
   if (libraryChatBusy) return;
   const submitButton = document.getElementById('libraryChatSubmit');
+  const clearButton = document.getElementById('libraryChatClearButton');
   const input = document.getElementById('libraryChatInput');
   const messages = document.getElementById('libraryChatMessages');
   libraryChatBusy = true;
@@ -754,6 +931,7 @@ async function runLibraryChat(question) {
     submitButton.disabled = true;
     submitButton.innerHTML = '<i class="fa-solid fa-spinner animate-spin mr-2"></i>Thinking...';
   }
+  if (clearButton) clearButton.disabled = true;
   appendLibraryChatMessage('user', question);
   const pending = document.createElement('p');
   pending.className = 'text-xs opacity-60';
@@ -780,6 +958,7 @@ async function runLibraryChat(question) {
       submitButton.disabled = false;
       submitButton.innerHTML = '<i class="fa-solid fa-paper-plane mr-2"></i>Ask';
     }
+    if (clearButton) clearButton.disabled = false;
     input?.focus();
   }
 }

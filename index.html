@@ -19,7 +19,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
   <!-- Custom CSS -->
-  <link rel="stylesheet" href="style.css?v=3" />
+  <link rel="stylesheet" href="style.css?v=4" />
 </head>
 <body>
 <!-- ===== SPLASH / LOADING SCREEN ===== -->
@@ -1387,38 +1387,6 @@
           </form>
         </div>
         <div class="glass-card">
-          <h3 class="text-sm font-semibold mb-2"><i class="fa-solid fa-shield-halved text-emerald-400 mr-2"></i>Backup &amp; restore</h3>
-          <p class="text-xs opacity-60 mb-3">Automatic snapshots keep the latest 3 versions in this browser. Download a backup file to keep a copy outside this device.</p>
-          <label class="flex items-center gap-2 text-xs mb-3 cursor-pointer">
-            <input id="libraryAutoBackupToggle" type="checkbox" checked onchange="setLibraryAutoBackup(this.checked)" class="accent-indigo-500" />
-            Automatically back up library changes
-          </label>
-          <p id="libraryBackupStatus" class="text-[11px] opacity-60 mb-3" aria-live="polite">Checking backup status…</p>
-          <button type="button" onclick="downloadLibraryBackup()" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold btn-hover">
-            <i class="fa-solid fa-download mr-2"></i>Create &amp; download backup
-          </button>
-          <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2 mt-3">
-            <label for="libraryBackupSelect" class="sr-only">Choose a local backup to restore</label>
-            <select id="libraryBackupSelect" class="w-full py-2 px-3 bg-white/10 border border-white/10 rounded-xl text-xs">
-              <option value="">No local backups yet</option>
-            </select>
-            <button type="button" onclick="restoreSelectedLibraryBackup()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold btn-hover">
-              <i class="fa-solid fa-clock-rotate-left mr-1"></i>Restore
-            </button>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2 mt-2">
-            <label for="libraryRestoreMode" class="sr-only">How to restore the backup</label>
-            <select id="libraryRestoreMode" class="w-full py-2 px-3 bg-white/10 border border-white/10 rounded-xl text-xs">
-              <option value="merge">Merge into current library</option>
-              <option value="replace">Replace current library</option>
-            </select>
-            <label class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold btn-hover text-center cursor-pointer">
-              <i class="fa-solid fa-file-import mr-1"></i>Import backup file
-              <input id="libraryBackupFileInput" type="file" accept=".json,application/json" onchange="restoreLibraryBackupFile(this)" class="hidden" />
-            </label>
-          </div>
-        </div>
-        <div class="glass-card">
           <h3 class="text-xs font-semibold mb-2">Subject folders</h3>
           <div id="librarySubjectFolders" class="flex flex-wrap gap-2 mb-4" aria-label="Filter by subject"></div>
           <label for="librarySearchInput" class="block text-xs font-semibold mb-2">Search inside saved material</label>
@@ -1430,16 +1398,28 @@
 
       <div id="viewStudyChat" class="hidden space-y-4 sm:space-y-6">
         <div class="glass-card">
-          <h2 class="text-lg sm:text-xl font-bold mb-2"><i class="fa-solid fa-comments text-indigo-400 mr-2"></i>Ask AI</h2>
-          <p class="text-xs opacity-60">Answers use relevant notes and indexed file text from your subject library first. Matching excerpts are sent to the AI service to answer your question. If nothing matches, it will say so and may provide a general answer.</p>
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h2 class="text-lg sm:text-xl font-bold mb-2"><i class="fa-solid fa-comments text-indigo-400 mr-2"></i>Ask AI</h2>
+              <p class="text-xs opacity-60">Answers prioritize relevant notes and indexed files from your subject library.</p>
+            </div>
+            <button id="libraryChatClearButton" type="button" onclick="clearLibraryChatHistory()" class="shrink-0 px-3 py-2 rounded-xl bg-white/5 hover:bg-rose-500/10 text-xs font-semibold border border-white/10 hover:border-rose-400/30 transition btn-hover" aria-label="Clear chat history" title="Clear chat history">
+              <i class="fa-solid fa-trash-can mr-1"></i><span>Clear</span>
+            </button>
+          </div>
+          <p class="text-[11px] opacity-50 mt-2">Only matching excerpts are sent to the AI service. If your library has no relevant content, the reply will say so.</p>
         </div>
-        <div id="libraryChatMessages" class="glass-card space-y-3 max-h-[55vh] overflow-y-auto" role="log" aria-live="polite">
-          <div class="rounded-xl bg-white/5 p-3 text-sm whitespace-pre-wrap">Ask about a topic in your saved library, such as “What is science?”</div>
+        <div id="libraryChatMessages" class="glass-card space-y-3 max-h-[55vh] overflow-y-auto chat-transcript" role="log" aria-live="polite" aria-relevant="additions text">
+          <div class="chat-welcome">
+            <span class="chat-welcome-icon"><i class="fa-solid fa-sparkles"></i></span>
+            <div><p class="font-semibold">What would you like to learn?</p><p class="text-xs opacity-60 mt-1">Ask about a topic in your saved library, such as “What is science?”</p></div>
+          </div>
         </div>
         <form id="libraryChatForm" onsubmit="submitLibraryChat(event)" class="glass-card space-y-3">
           <label for="libraryChatInput" class="block text-xs font-semibold">Your question</label>
           <textarea id="libraryChatInput" rows="3" maxlength="1000" required placeholder="Ask about your saved information..." class="w-full text-sm resize-y"></textarea>
-          <div class="flex justify-end">
+          <div class="flex items-center justify-between gap-3">
+            <span class="text-[10px] opacity-50">Enter a question, then tap Ask</span>
             <button id="libraryChatSubmit" type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold btn-hover">
               <i class="fa-solid fa-paper-plane mr-2"></i>Ask
             </button>
@@ -1801,6 +1781,45 @@
         />
       </div>
 
+      <section class="settings-backup-section pt-4 border-t border-white/10">
+        <div class="flex items-start gap-3">
+          <span class="settings-section-icon"><i class="fa-solid fa-shield-halved"></i></span>
+          <div>
+            <h4 class="text-sm font-semibold">Library backup &amp; restore</h4>
+            <p class="text-[11px] opacity-60 mt-1">Manage local snapshots and portable backups of your subject library.</p>
+          </div>
+        </div>
+        <div class="settings-backup-panel mt-3">
+          <label class="flex items-center justify-between gap-3 cursor-pointer">
+            <span><span class="block text-xs font-semibold">Automatic snapshots</span><span class="block text-[10px] opacity-55 mt-0.5">Keep the latest 3 copies in this browser</span></span>
+            <input id="libraryAutoBackupToggle" type="checkbox" checked onchange="setLibraryAutoBackup(this.checked)" class="accent-indigo-500 shrink-0" />
+          </label>
+          <p id="libraryBackupStatus" class="text-[11px] opacity-60 mt-3" aria-live="polite">Checking backup status…</p>
+        </div>
+        <button type="button" onclick="downloadLibraryBackup()" class="w-full mt-3 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold btn-hover">
+          <i class="fa-solid fa-download mr-2"></i>Download backup
+        </button>
+        <div class="grid grid-cols-1 gap-2 mt-3">
+          <label for="libraryBackupSelect" class="text-[10px] font-semibold opacity-70">Restore a local snapshot</label>
+          <select id="libraryBackupSelect" class="w-full py-2 px-3 bg-white/10 border border-white/10 rounded-xl text-xs">
+            <option value="">No local backups yet</option>
+          </select>
+          <label for="libraryRestoreMode" class="text-[10px] font-semibold opacity-70">Restore method</label>
+          <select id="libraryRestoreMode" class="w-full py-2 px-3 bg-white/10 border border-white/10 rounded-xl text-xs">
+            <option value="merge">Merge with current library</option>
+            <option value="replace">Replace current library</option>
+          </select>
+          <button type="button" onclick="restoreSelectedLibraryBackup()" class="w-full px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold btn-hover">
+            <i class="fa-solid fa-clock-rotate-left mr-2"></i>Restore selected snapshot
+          </button>
+          <label class="w-full px-3 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-semibold border border-white/10 text-center cursor-pointer btn-hover">
+            <i class="fa-solid fa-file-import mr-2"></i>Import backup file
+            <input id="libraryBackupFileInput" type="file" accept=".json,application/json" onchange="restoreLibraryBackupFile(this)" class="hidden" />
+          </label>
+        </div>
+        <p class="text-[10px] opacity-45 mt-3">Download a copy to keep it safe outside this device. Browser data can be cleared by your device.</p>
+      </section>
+
       <!-- Touch particles toggle -->
       <div class="flex items-center justify-between pt-2 pb-2">
         <div class="flex items-center gap-2">
@@ -2069,15 +2088,15 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="sounds.js"></script>
   <script src="particles.js"></script>
-  <script src="script.js?v=3"></script>
-  <script src="tools.js?v=4"></script>
+  <script src="script.js?v=4"></script>
+  <script src="tools.js?v=5"></script>
   <script src="tour.js"></script>
 
   <!-- ===== SERVICE WORKER (offline support) ===== -->
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=36', { updateViaCache: 'none' })
+        navigator.serviceWorker.register('./sw.js?v=37', { updateViaCache: 'none' })
           .then(reg => {
             console.log('✅ Service worker registered:', reg.scope);
             reg.update().catch(err => console.warn('⚠️ Service worker update check failed:', err));

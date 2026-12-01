@@ -642,6 +642,132 @@ html.light #tabContainer {
   color: var(--accent);
 }
 
+.settings-section-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 2.5rem;
+  height: 2.5rem;
+  border: 1px solid rgba(var(--accent-rgb), 0.25);
+  border-radius: 0.85rem;
+  color: var(--accent2);
+  background: rgba(var(--accent-rgb), 0.12);
+}
+
+.settings-backup-panel {
+  padding: 0.9rem;
+  border: 1px solid var(--border-card);
+  border-radius: 1rem;
+  background: var(--bg-elevated);
+}
+
+.chat-transcript {
+  display: flex;
+  flex-direction: column;
+}
+
+.chat-welcome {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.9rem;
+  border: 1px dashed var(--border-card);
+  border-radius: 1rem;
+  background: var(--bg-elevated);
+}
+
+.chat-welcome-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.85rem;
+  color: var(--accent2);
+  background: rgba(var(--accent-rgb), 0.14);
+}
+
+.chat-rich-content > * + * {
+  margin-top: 0.55rem;
+}
+
+.chat-rich-content h2,
+.chat-rich-content h3,
+.chat-rich-content h4,
+.chat-rich-content h5 {
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.chat-rich-content h2 {
+  font-size: 1.05rem;
+}
+
+.chat-rich-content h3 {
+  font-size: 0.98rem;
+}
+
+.chat-rich-content h4,
+.chat-rich-content h5 {
+  font-size: 0.9rem;
+}
+
+.chat-rich-content ul,
+.chat-rich-content ol {
+  padding-left: 1.35rem;
+}
+
+.chat-rich-content ul {
+  list-style: disc;
+}
+
+.chat-rich-content ol {
+  list-style: decimal;
+}
+
+.chat-rich-content li + li {
+  margin-top: 0.25rem;
+}
+
+.chat-rich-content blockquote {
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--accent);
+  opacity: 0.8;
+}
+
+.chat-rich-content pre {
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 0.75rem;
+  border: 1px solid var(--border-card);
+  border-radius: 0.75rem;
+  background: var(--bg-body);
+}
+
+.chat-rich-content code {
+  padding: 0.08rem 0.3rem;
+  border-radius: 0.35rem;
+  background: rgba(var(--accent-rgb), 0.12);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.9em;
+}
+
+.chat-rich-content pre code {
+  padding: 0;
+  background: transparent;
+  font-size: 0.82em;
+  white-space: pre;
+}
+
+.chat-rich-content a {
+  color: var(--accent2);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+#libraryChatClearButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
 /* Keep tabs below content in the flex flow */
 #tabContainer  { order: 4; }
 #viewsContainer { order: 3; }
