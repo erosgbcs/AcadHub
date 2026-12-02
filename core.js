@@ -785,7 +785,6 @@ const tabMap = {
   'library': 'tabLibrary',
   'converter': 'tabMore',
   'subjectLibrary': 'tabMore',
-  'studyChat': 'tabMore',
   'test': 'tabTest',
   'calendar': 'tabCalendar'
 };
@@ -808,6 +807,9 @@ const tabMap = {
   if (tab === 'reviewer') updateSavedCount();
   if (tab === 'converter') updateConverterAccept();
   if (tab === 'subjectLibrary') renderSubjectLibrary();
+
+  // The Ask AI bubble is hidden while its own view is open
+  document.getElementById('askAiBubble')?.classList.toggle('hidden', tab === 'studyChat');
 }
 
 function toggleMoreMenu() {

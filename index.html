@@ -19,7 +19,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
   <!-- Custom CSS -->
-  <link rel="stylesheet" href="style.css?v=4" />
+  <link rel="stylesheet" href="style.css?v=6" />
 </head>
 <body>
 <!-- ===== SPLASH / LOADING SCREEN ===== -->
@@ -154,10 +154,11 @@
   <button type="button" role="menuitem" onclick="openMoreTool('subjectLibrary')" class="more-menu-item">
     <i class="fa-solid fa-book-bookmark"></i><span>Subject library</span>
   </button>
-  <button type="button" role="menuitem" onclick="openMoreTool('studyChat')" class="more-menu-item">
-    <i class="fa-solid fa-comments"></i><span>Ask AI</span>
-  </button>
 </div>
+
+<button id="askAiBubble" type="button" onclick="openMoreTool('studyChat')" class="ask-ai-bubble btn-hover" aria-label="Ask AI" title="Ask AI">
+  <i class="fa-solid fa-graduation-cap"></i>
+</button>
 
     <!-- ===== VIEWS CONTAINER ===== -->
     <div id="viewsContainer" class="flex-1 space-y-4 sm:space-y-6 order-3">
