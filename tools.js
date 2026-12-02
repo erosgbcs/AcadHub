@@ -381,6 +381,17 @@ async function restoreLibraryBackupFile(input) {
   }
 }
 
+/**
+ * Extracts searchable text from a file for inclusion in the subject library index.
+ * Supports: plain text (.txt, .md), rich text (.rtf), HTML (.html, .htm),
+ * Microsoft Word (.docx), PDF (.pdf), and images (.png, .jpg, .jpeg, .webp via OCR).
+ * Returns the extracted text, or an empty string if the format is not supported
+ * or text extraction fails.
+ *
+ * For images, Tesseract OCR (included via CDN) is used to extract text.
+ * The extracted text is stored in the record's `searchText` field, which is
+ * used by `librarySearchMatches()` and `libraryMatchSnippet()` for local search.
+ */
 async function extractLibrarySearchText(file) {
   const extension = file.name.split('.').pop().toLowerCase();
   if (['txt', 'md', 'rtf', 'html', 'htm'].includes(extension)) {
@@ -406,6 +417,23 @@ async function extractLibrarySearchText(file) {
   if (extension === 'pdf') {
     if (!window.pdfjsLib) throw new Error('PDF text indexing is unavailable. Check your connection and try again.');
     return readPdfText(file, window.pdfjsLib);
+  }
+  if (['png', 'jpg', 'jpeg', 'webp'].includes(extension)) {
+    // Tesseract.js is included via <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js">
+    if (!window.Tesseract) throw new Error('Tesseract OCR is unavailable. Check your connection and try again.');
+    const uri = URL.createObjectURL(file);
+    try {
+      const { data: { text } } = await Tesseract.recognize(uri, 'eng', {
+        tessjs_create_pdf: false,
+        tessjs_create_hocr: false,
+        tessjs_create_alto: false,
+      });
+      URL.revokeObjectURL(uri);
+      return text || '';
+    } catch (error) {
+      URL.revokeObjectURL(uri);
+      throw error;
+    }
   }
   return '';
 }
