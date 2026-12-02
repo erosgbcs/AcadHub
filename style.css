@@ -768,42 +768,98 @@ html.light #tabContainer {
   opacity: 0.5;
 }
 
-/* Ask AI floating chat bubble — bottom right side above tab bar, smaller size */
-.ask-ai-bubble {
+/* Ask AI floating chat bubble — bottom right side above tab bar, draggable, polished UI */
+#mainWrapper > #askAiBubble.ask-ai-bubble {
   position: fixed;
   right: 1.25rem;
   bottom: calc(5rem + env(safe-area-inset-bottom));
   z-index: 55;
-  width: 2.8rem;
-  height: 2.8rem;
+  width: 3.1rem;
+  height: 3.1rem;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, var(--accent) 0%, #8b5cf6 50%, #d946ef 100%);
+  background: linear-gradient(135deg, var(--accent) 0%, #7c3aed 50%, #c084fc 100%);
   color: #fff;
-  font-size: 1.1rem;
-  border: 2px solid rgba(255, 255, 255, 0.3);
-  box-shadow: 0 8px 20px -3px rgba(99, 102, 241, 0.5), 0 3px 8px -4px rgba(99, 102, 241, 0.3);
-  cursor: pointer;
+  font-size: 1.2rem;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  box-shadow: 0 12px 30px -4px rgba(99, 102, 241, 0.6), 0 4px 12px -2px rgba(168, 85, 247, 0.4);
+  cursor: grab;
+  touch-action: none;
   -webkit-tap-highlight-color: transparent;
-  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+  transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s ease;
 }
 
-.ask-ai-bubble:hover,
-.ask-ai-bubble:focus-visible {
+#mainWrapper > #askAiBubble.ask-ai-bubble:active {
+  cursor: grabbing;
+  transform: scale(0.95);
+}
+
+#mainWrapper > #askAiBubble.ask-ai-bubble:hover {
   transform: scale(1.08) translateY(-2px);
-  box-shadow: 0 14px 30px -3px rgba(99, 102, 241, 0.6), 0 6px 10px -4px rgba(99, 102, 241, 0.3);
+  box-shadow: 0 16px 35px -4px rgba(99, 102, 241, 0.7), 0 6px 15px -2px rgba(168, 85, 247, 0.5);
   outline: none;
 }
 
-.ask-ai-bubble:active {
-  transform: scale(0.94);
+.ask-ai-bubble.hidden {
+  display: none !important;
 }
 
-.ask-ai-bubble.hidden {
-  display: none;
+/* Chat rich content enhanced markdown styling for tables, lists, text formatting */
+.chat-rich-content {
+  line-height: 1.6;
 }
+.chat-rich-content p {
+  margin-bottom: 0.65rem;
+}
+.chat-rich-content p:last-child {
+  margin-bottom: 0;
+}
+.chat-rich-content strong {
+  font-weight: 700;
+  color: inherit;
+}
+.chat-rich-content em {
+  font-style: italic;
+}
+.chat-rich-content code {
+  background: rgba(255, 255, 255, 0.12);
+  padding: 0.15rem 0.35rem;
+  border-radius: 0.3rem;
+  font-family: monospace;
+  font-size: 0.9em;
+}
+.chat-rich-content pre {
+  background: rgba(0, 0, 0, 0.35);
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  overflow-x: auto;
+  margin: 0.5rem 0;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.chat-rich-content table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.75rem 0;
+  font-size: 0.9em;
+}
+.chat-rich-content th, .chat-rich-content td {
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+}
+.chat-rich-content th {
+  background: rgba(255, 255, 255, 0.1);
+  font-weight: 600;
+}
+.chat-rich-content ul, .chat-rich-content ol {
+  margin: 0.5rem 0;
+  padding-left: 1.25rem;
+}
+.chat-rich-content ul { list-style-type: disc; }
+.chat-rich-content ol { list-style-type: decimal; }
+.chat-rich-content li { margin-bottom: 0.25rem; }
 
 /* Override the generic '#mainWrapper > *' relative rule, which otherwise
    pulls this button into the content flow (top-left). */

@@ -441,53 +441,73 @@ async function extractLibrarySearchText(file) {
 async function saveLibraryResource(event) {
   event.preventDefault();
   const subject = document.getElementById('librarySubjectInput').value.trim();
-  const title = document.getElementById('libraryTitleInput').value.trim();
+  const baseTitle = document.getElementById('libraryTitleInput').value.trim();
   const text = document.getElementById('libraryTextInput').value.trim();
-  const file = document.getElementById('libraryFileInput').files[0] || null;
-  if (!text && !file) {
-    showNotification('Add some text or choose a file to save.', 'warning');
+  const fileInput = document.getElementById('libraryFileInput');
+  const files = fileInput?.files ? Array.from(fileInput.files) : [];
+  
+  if (!text && files.length === 0) {
+    showNotification('Add some text or choose file(s) to save.', 'warning');
     return;
   }
-  if (file && file.size > 25 * 1024 * 1024) {
-    showNotification('Library files must be 25 MB or smaller.', 'warning');
-    return;
-  }
-
-  let uploadedText = '';
-  if (file) {
-    try {
-      uploadedText = await extractLibrarySearchText(file);
-    } catch (error) {
-      console.error('Subject library text extraction failed:', error);
-      showNotification(error.message || `Could not index text from ${file.name}.`, 'error');
+  
+  for (const f of files) {
+    if (f.size > 25 * 1024 * 1024) {
+      showNotification(`File "${f.name}" exceeds 25 MB.`, 'warning');
       return;
     }
   }
 
-  const record = {
-    id: generateId(),
-    subject,
-    title,
-    text,
-    searchText: uploadedText,
-    fileName: file ? file.name : '',
-    mimeType: file ? file.type : '',
-    type: file ? (file.type.startsWith('image/') ? 'image' : 'file') : 'text',
-    blob: file,
-    createdAt: Date.now(),
-  };
   try {
-    await subjectLibraryRequest('readwrite', 'put', record);
+    // If text was provided without files (or alongside), save the text note first if desired or combine
+    if (text || files.length === 0) {
+      const textRecord = {
+        id: generateId(),
+        subject,
+        title: baseTitle || 'Notes & Excerpts',
+        text,
+        searchText: text,
+        fileName: '',
+        mimeType: '',
+        type: 'text',
+        blob: null,
+        createdAt: Date.now(),
+      };
+      await subjectLibraryRequest('readwrite', 'put', textRecord);
+    }
+
+    // Save each uploaded file individually with extracted text
+    for (let index = 0; index < files.length; index++) {
+      const file = files[index];
+      let uploadedText = '';
+      try {
+        uploadedText = await extractLibrarySearchText(file);
+      } catch (err) {
+        console.warn(`Text extraction warning for ${file.name}:`, err);
+      }
+
+      const fileRecord = {
+        id: generateId(),
+        subject,
+        title: files.length > 1 ? `${baseTitle || file.name} (${index + 1})` : (baseTitle || file.name),
+        text: '',
+        searchText: uploadedText,
+        fileName: file.name,
+        mimeType: file.type,
+        type: file.type.startsWith('image/') ? 'image' : 'file',
+        blob: file,
+        createdAt: Date.now() + index, // slight offset to keep order
+      };
+      await subjectLibraryRequest('readwrite', 'put', fileRecord);
+    }
+
     await backupLibraryAfterChange();
     document.getElementById('libraryResourceForm').reset();
     await renderSubjectLibrary();
-    showNotification(
-      uploadedText ? 'Saved and indexed for search.' : 'Saved to your subject library.',
-      'success'
-    );
+    showNotification(files.length > 1 ? `Successfully saved ${files.length} files & notes!` : 'Saved to your subject library.', 'success');
   } catch (error) {
     console.error('Subject library save failed:', error);
-    showNotification(error.message || 'Could not save this item to the subject library.', 'error');
+    showNotification(error.message || 'Could not save items to the subject library.', 'error');
   }
 }
 

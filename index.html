@@ -156,7 +156,7 @@
   </button>
 </div>
 
-<button id="askAiBubble" type="button" onclick="openMoreTool('studyChat')" class="ask-ai-bubble btn-hover" aria-label="Ask AI" title="Ask AI">
+<button id="askAiBubble" type="button" onclick="openMoreTool('studyChat')" class="ask-ai-bubble btn-hover" aria-label="Ask AI" title="Ask AI (Drag or click)" draggable="true">
   <i class="fa-solid fa-graduation-cap"></i>
 </button>
 
@@ -1380,8 +1380,8 @@
             </div>
             <label for="libraryTextInput" class="block text-xs font-semibold">Text or notes</label>
             <textarea id="libraryTextInput" rows="4" placeholder="Add subject information or leave blank to save a file." class="w-full text-sm"></textarea>
-            <label for="libraryFileInput" class="block text-xs font-semibold">File or picture (optional)</label>
-            <input id="libraryFileInput" type="file" accept=".pdf,.docx,.txt,.md,.rtf,.html,.htm,.png,.jpg,.jpeg,.webp" class="w-full text-xs" />
+            <label for="libraryFileInput" class="block text-xs font-semibold">Files or pictures (optional — select multiple)</label>
+            <input id="libraryFileInput" type="file" multiple accept=".pdf,.docx,.txt,.md,.rtf,.html,.htm,.png,.jpg,.jpeg,.webp" class="w-full text-xs" />
             <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold btn-hover">
               <i class="fa-solid fa-plus mr-2"></i>Save to library
             </button>
