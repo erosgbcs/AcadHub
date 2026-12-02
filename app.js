@@ -434,7 +434,107 @@ function toggleEvalModal() {
   const modal = document.getElementById('evalModal');
   modal.classList.toggle('hidden');
 }
+// Add this to app.js
+async function submitLibraryChat(event) {
+  event.preventDefault();
+  const input = document.getElementById('libraryChatInput');
+  const question = input.value.trim();
+  if (!question) return;
 
+  // 1. Add user message to UI (Assuming you have a function for this)
+  // appendChatMessage('user', question); 
+  input.value = '';
+
+  // 2. Search your saved library resources for matching keywords
+  const library = safeLocalStorageGet('acadhub_library_resources', []);
+  const keywords = question.toLowerCase().split(' ').filter(w => w.length > 3);
+  
+  let relevantContext = "";
+  const matches = library.filter(item => {
+    const textToSearch = (item.text + " " + item.title + " " + item.subject).toLowerCase();
+    return keywords.some(kw => textToSearch.includes(kw));
+  });
+
+  // Take the top 3 matches to avoid overwhelming the AI
+  matches.slice(0, 3).forEach(match => {
+    relevantContext += `[Source: ${match.title}]\n${match.text}\n\n`;
+  });
+
+  // 3. Build the prompt
+  const prompt = relevantContext 
+    ? `Answer the user's question using ONLY the context below from their notes:\n\n${relevantContext}\n\nQuestion: ${question}`
+    : `Tell the user you couldn't find an answer in their uploaded notes. Question: ${question}`;
+
+  try {
+    // 4. Send to your backend API
+    const response = await apiCall(API_ENDPOINTS.chat, {
+      json: { prompt: prompt }
+    });
+    
+    // Add AI response to UI
+    // appendChatMessage('ai', response.reply);
+
+  } catch (err) {
+    showNotification("Error connecting to AI. Please try again.", "error");
+  }
+}
+// Add this to app.js (or wherever your library functions live)
+async function saveLibraryResource(event) {
+  event.preventDefault();
+  
+  const subject = document.getElementById('librarySubjectInput').value.trim();
+  const title = document.getElementById('libraryTitleInput').value.trim();
+  let textContent = document.getElementById('libraryTextInput').value.trim();
+  const fileInput = document.getElementById('libraryFileInput');
+
+  // UI Loading state
+  const submitBtn = event.target.querySelector('button[type="submit"]');
+  const originalText = submitBtn.innerHTML;
+  submitBtn.innerHTML = '<i class="fa-solid fa-spinner animate-spin mr-2"></i>Extracting...';
+  submitBtn.disabled = true;
+
+  try {
+    // If a file is uploaded, extract the text!
+    if (fileInput.files.length > 0) {
+      const file = fileInput.files[0];
+      // Note: extractTextFromFile is the function I gave you in the previous step
+      const extractedText = await extractTextFromFile(file); 
+      
+      // Combine user notes with the file's text
+      textContent += `\n\n--- Extracted from ${file.name} ---\n\n` + extractedText;
+    }
+
+    // Save to your library database
+    // If you have a specific database array, push to it here.
+    const newResource = {
+      id: generateId(), // Uses your generateId() function from core.js
+      subject: subject,
+      title: title,
+      text: textContent,
+      date: new Date().toISOString()
+    };
+
+    // 💾 SAVE TO LOCAL STORAGE (or Firestore)
+    const existingLibrary = safeLocalStorageGet('acadhub_library_resources', []);
+    existingLibrary.push(newResource);
+    safeLocalStorageSet('acadhub_library_resources', existingLibrary);
+
+    // If you are using Firebase, you would add your db.collection save here too
+
+    // Reset form and refresh UI
+    event.target.reset();
+    if (typeof renderSubjectLibrary === 'function') renderSubjectLibrary(); 
+    showNotification('Saved! Text extracted and ready for AI.', 'success');
+
+  } catch (error) {
+    console.error("Extraction failed:", error);
+    showNotification('Failed to extract text from the file.', 'error');
+  } finally {
+    // Restore button
+    submitBtn.innerHTML = originalText;
+    submitBtn.disabled = false;
+  }
+}
 function submitEval() {
   const suggestions = document.getElementById('evalSuggestions').value;
   const user = (firebaseAvailable && auth) ? auth.currentUser : null;
@@ -475,6 +575,52 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   });
 });
+
+
+// Set up PDF.js worker
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+async function extractTextFromFile(file) {
+  const fileType = file.type;
+  const fileName = file.name.toLowerCase();
+
+  // 1. Handle Plain Text / Markdown
+  if (fileType === 'text/plain' || fileName.endsWith('.md') || fileName.endsWith('.txt')) {
+    return await file.text();
+  }
+
+  // 2. Handle PDFs
+  if (fileType === 'application/pdf' || fileName.endsWith('.pdf')) {
+    const arrayBuffer = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+    let fullText = '';
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const page = await pdf.getPage(i);
+      const textContent = await page.getTextContent();
+      const pageText = textContent.items.map(item => item.str).join(' ');
+      fullText += pageText + '\n';
+    }
+    return fullText;
+  }
+
+  // 3. Handle Images (OCR)
+  if (fileType.startsWith('image/')) {
+    const result = await Tesseract.recognize(file, 'eng', {
+      logger: m => console.log(m) // Optional: track progress
+    });
+    return result.data.text;
+  }
+
+  // 4. Handle DOCX
+  if (fileName.endsWith('.docx')) {
+    const arrayBuffer = await file.arrayBuffer();
+    const result = await mammoth.extractRawText({ arrayBuffer: arrayBuffer });
+    return result.value;
+  }
+
+  return "[Unsupported file format]";
+}
+
 function checkForSavedItemView() {
   const params = new URLSearchParams(window.location.search);
   const viewId = params.get('view');
