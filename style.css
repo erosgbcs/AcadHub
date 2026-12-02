@@ -5074,3 +5074,55 @@ html:not(.light) #settingsSoundDot,
 html:not(.light) #settingsParticlesDot {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5) !important;
 }
+/* Chat Bubble Styles */
+.chat-bubble {
+  display: flex;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  animation: fadeIn 0.3s ease;
+}
+
+.chat-user {
+  flex-direction: row-reverse; /* User messages on the right */
+}
+
+.chat-bubble-avatar {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 0.8rem;
+}
+
+.chat-ai .chat-bubble-avatar {
+  background: rgba(99, 102, 241, 0.2);
+  color: #818cf8;
+}
+
+.chat-user .chat-bubble-avatar {
+  background: rgba(16, 185, 129, 0.2);
+  color: #34d399;
+}
+
+.chat-bubble-content {
+  background: rgba(255, 255, 255, 0.05);
+  padding: 0.75rem 1rem;
+  border-radius: 1rem;
+  max-width: 85%;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.chat-user .chat-bubble-content {
+  background: rgba(99, 102, 241, 0.15);
+  border-color: rgba(99, 102, 241, 0.3);
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}

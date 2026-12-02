@@ -434,51 +434,7 @@ function toggleEvalModal() {
   const modal = document.getElementById('evalModal');
   modal.classList.toggle('hidden');
 }
-// Add this to app.js
-async function submitLibraryChat(event) {
-  event.preventDefault();
-  const input = document.getElementById('libraryChatInput');
-  const question = input.value.trim();
-  if (!question) return;
 
-  // 1. Add user message to UI (Assuming you have a function for this)
-  // appendChatMessage('user', question); 
-  input.value = '';
-
-  // 2. Search your saved library resources for matching keywords
-  const library = safeLocalStorageGet('acadhub_library_resources', []);
-  const keywords = question.toLowerCase().split(' ').filter(w => w.length > 3);
-  
-  let relevantContext = "";
-  const matches = library.filter(item => {
-    const textToSearch = (item.text + " " + item.title + " " + item.subject).toLowerCase();
-    return keywords.some(kw => textToSearch.includes(kw));
-  });
-
-  // Take the top 3 matches to avoid overwhelming the AI
-  matches.slice(0, 3).forEach(match => {
-    relevantContext += `[Source: ${match.title}]\n${match.text}\n\n`;
-  });
-
-  // 3. Build the prompt
-  const prompt = relevantContext 
-    ? `Answer the user's question using ONLY the context below from their notes:\n\n${relevantContext}\n\nQuestion: ${question}`
-    : `Tell the user you couldn't find an answer in their uploaded notes. Question: ${question}`;
-
-  try {
-    // 4. Send to your backend API
-    const response = await apiCall(API_ENDPOINTS.chat, {
-      json: { prompt: prompt }
-    });
-    
-    // Add AI response to UI
-    // appendChatMessage('ai', response.reply);
-
-  } catch (err) {
-    showNotification("Error connecting to AI. Please try again.", "error");
-  }
-}
-// Add this to app.js (or wherever your library functions live)
 async function saveLibraryResource(event) {
   event.preventDefault();
   
@@ -575,51 +531,6 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   });
 });
-
-
-// Set up PDF.js worker
-pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-
-async function extractTextFromFile(file) {
-  const fileType = file.type;
-  const fileName = file.name.toLowerCase();
-
-  // 1. Handle Plain Text / Markdown
-  if (fileType === 'text/plain' || fileName.endsWith('.md') || fileName.endsWith('.txt')) {
-    return await file.text();
-  }
-
-  // 2. Handle PDFs
-  if (fileType === 'application/pdf' || fileName.endsWith('.pdf')) {
-    const arrayBuffer = await file.arrayBuffer();
-    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-    let fullText = '';
-    for (let i = 1; i <= pdf.numPages; i++) {
-      const page = await pdf.getPage(i);
-      const textContent = await page.getTextContent();
-      const pageText = textContent.items.map(item => item.str).join(' ');
-      fullText += pageText + '\n';
-    }
-    return fullText;
-  }
-
-  // 3. Handle Images (OCR)
-  if (fileType.startsWith('image/')) {
-    const result = await Tesseract.recognize(file, 'eng', {
-      logger: m => console.log(m) // Optional: track progress
-    });
-    return result.data.text;
-  }
-
-  // 4. Handle DOCX
-  if (fileName.endsWith('.docx')) {
-    const arrayBuffer = await file.arrayBuffer();
-    const result = await mammoth.extractRawText({ arrayBuffer: arrayBuffer });
-    return result.value;
-  }
-
-  return "[Unsupported file format]";
-}
 
 function checkForSavedItemView() {
   const params = new URLSearchParams(window.location.search);
@@ -3083,8 +2994,112 @@ function openCreditsModal() {
   if (typeof SoundEngine !== 'undefined') SoundEngine.play('open');
   document.getElementById('creditsModal').classList.remove('hidden');
 }
+async function submitLibraryChat(event) {
+  event.preventDefault();
+  const input = document.getElementById('libraryChatInput');
+  const question = input.value.trim();
+  if (!question) return;
 
+  // 1. Show user message
+  appendChatMessage('user', question); 
+  input.value = '';
+
+  // 2. Search your saved library resources
+  const library = safeLocalStorageGet('acadhub_library_resources', []);
+  const keywords = question.toLowerCase().split(' ').filter(w => w.length > 3);
+  
+  let relevantContext = "";
+  const matches = library.filter(item => {
+    const textToSearch = (item.text + " " + item.title + " " + item.subject).toLowerCase();
+    return keywords.some(kw => textToSearch.includes(kw));
+  });
+
+  matches.slice(0, 3).forEach(match => {
+    relevantContext += `[Source: ${match.title}]\n${match.text}\n\n`;
+  });
+
+  const prompt = relevantContext 
+    ? `Answer the user's question using ONLY the context below from their notes:\n\n${relevantContext}\n\nQuestion: ${question}`
+    : `Tell the user you couldn't find an answer in their uploaded notes. Question: ${question}`;
+
+  // 3. Show loading state
+  const loadingBubble = appendChatMessage('ai', 'Thinking...');
+
+  try {
+    const response = await apiCall(API_ENDPOINTS.chat, {
+      json: { prompt: prompt }
+    });
+    
+    // 4. Show AI response
+    updateChatMessage(loadingBubble, response.reply || "I couldn't generate a response.");
+
+  } catch (err) {
+    console.error("Chat error:", err);
+    updateChatMessage(loadingBubble, "Error connecting to AI. Please try again.");
+  }
+}
+function appendChatMessage(role, text) {
+  const container = document.getElementById('libraryChatMessages');
+  if (!container) return;
+
+  // Remove the welcome message if it exists
+  const welcome = container.querySelector('.chat-welcome');
+  if (welcome) welcome.remove();
+
+  const bubble = document.createElement('div');
+  bubble.className = `chat-bubble ${role === 'user' ? 'chat-user' : 'chat-ai'}`;
+  
+  const isThinking = text === 'Thinking...';
+  
+  bubble.innerHTML = `
+    <div class="chat-bubble-avatar">
+      <i class="fa-solid ${role === 'user' ? 'fa-user' : 'fa-robot'}"></i>
+    </div>
+    <div class="chat-bubble-content ${isThinking ? 'animate-pulse' : ''}">
+      ${escapeHtml(text)}
+    </div>
+  `;
+
+  container.appendChild(bubble);
+  container.scrollTop = container.scrollHeight;
+  return bubble;
+}
+
+function updateChatMessage(bubbleElement, newText) {
+  if (!bubbleElement) return;
+  const content = bubbleElement.querySelector('.chat-bubble-content');
+  if (content) {
+    content.classList.remove('animate-pulse');
+    content.innerHTML = escapeHtml(newText);
+  }
+  const container = document.getElementById('libraryChatMessages');
+  if (container) container.scrollTop = container.scrollHeight;
+}
 function closeCreditsModal() {
   if (typeof SoundEngine !== 'undefined') SoundEngine.play('close');
   document.getElementById('creditsModal').classList.add('hidden');
+}
+function renderSubjectLibrary() {
+  const container = document.getElementById('libraryResourceList');
+  if (!container) return;
+
+  const library = safeLocalStorageGet('acadhub_library_resources', []);
+  
+  if (library.length === 0) {
+    container.innerHTML = '<p class="text-sm opacity-50 text-center py-4">No resources saved yet.</p>';
+    return;
+  }
+
+  container.innerHTML = library.map(item => `
+    <div class="glass-card p-3 mb-2 flex items-start gap-3">
+      <div class="w-8 h-8 rounded-lg bg-indigo-500/15 text-indigo-400 flex items-center justify-center shrink-0">
+        <i class="fa-solid fa-file-lines"></i>
+      </div>
+      <div class="min-w-0 flex-1">
+        <p class="text-sm font-semibold truncate">${escapeHtml(item.title)}</p>
+        <p class="text-xs opacity-50 truncate">${escapeHtml(item.subject || 'Uncategorized')} · ${new Date(item.date).toLocaleDateString()}</p>
+        <p class="text-xs opacity-70 mt-1 line-clamp-2">${escapeHtml(item.text.substring(0, 100))}...</p>
+      </div>
+    </div>
+  `).join('');
 }
