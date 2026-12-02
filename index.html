@@ -1702,14 +1702,20 @@
 
 <!-- ===== SETTINGS MODAL ===== -->
 <div id="settingsModal" data-modal class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-  <div class="glass-card w-full max-w-md p-6 relative max-h-[90vh] overflow-y-auto">
-    <button onclick="closeSettingsModal()" class="absolute top-3 right-3 text-xs opacity-50 hover:opacity-100 btn-hover">
-      <i class="fa-solid fa-xmark"></i>
-    </button>
+  <!-- Changed to flex-col so we can stack the header and the scrolling body -->
+  <div class="glass-card w-full max-w-md flex flex-col max-h-[90vh] overflow-hidden rounded-2xl">
+    
+    <!-- NEW: Sticky Header (stays at the top) -->
+    <div class="flex items-center justify-between p-4 border-b border-white/10 shrink-0 bg-black/5">
+      <h3 class="text-sm font-semibold"><i class="fa-solid fa-gear mr-2"></i>Settings</h3>
+      <button onclick="closeSettingsModal()" class="w-8 h-8 flex items-center justify-center rounded-full bg-black/5 hover:bg-black/10 text-gray-500 hover:text-gray-800 transition-all btn-hover" aria-label="Close settings">
+        <i class="fa-solid fa-xmark text-sm"></i>
+      </button>
+    </div>
 
-    <h3 class="text-sm font-semibold mb-4"><i class="fa-solid fa-gear mr-2"></i>Settings</h3>
-
-    <div class="space-y-4">
+    <!-- NEW: Scrollable Body -->
+    <div class="p-6 overflow-y-auto flex-1">
+      <div class="space-y-4">
 
       <!-- Theme presets -->
       <div>
