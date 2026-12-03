@@ -1325,16 +1325,12 @@ async function handleGenerate() {
     return;
   }
 
-  // Gate AI generation behind sign-in (costs real credits)
-  const signedIn = requireAuth('Sign in to generate your reviewer. It\'s free and takes 10 seconds.', () => {
+  // Gate AI generation behind sign-in (costs real credits).
+  // requireAuth runs the callback immediately when already signed in,
+  // or stores it as pendingAuthAction and opens the auth modal otherwise.
+  requireAuth('Sign in to generate your reviewer. It\'s free and takes 10 seconds.', () => {
     openGenerateMetaSheet();
   });
-  
-  // If user is not signed in and auth is unavailable, stop here
-  if (!signedIn) return;
-  
-  // If user is signed in, immediately open the meta sheet
-  openGenerateMetaSheet();
 }
 
 async function runGenerateWithMeta(meta = {}) {
