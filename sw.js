@@ -1,4 +1,4 @@
-const CACHE_NAME = 'acadhub-v37';
+const CACHE_NAME = 'acadhub-v40';
 const STATIC_ASSETS = [
   './',
   './index.html',
