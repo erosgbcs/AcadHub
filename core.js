@@ -1326,9 +1326,15 @@ async function handleGenerate() {
   }
 
   // Gate AI generation behind sign-in (costs real credits)
-  requireAuth('Sign in to generate your reviewer. It\'s free and takes 10 seconds.', () => {
+  const signedIn = requireAuth('Sign in to generate your reviewer. It\'s free and takes 10 seconds.', () => {
     openGenerateMetaSheet();
   });
+  
+  // If user is not signed in and auth is unavailable, stop here
+  if (!signedIn) return;
+  
+  // If user is signed in, immediately open the meta sheet
+  openGenerateMetaSheet();
 }
 
 async function runGenerateWithMeta(meta = {}) {
