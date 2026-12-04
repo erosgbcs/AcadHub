@@ -1358,6 +1358,17 @@ async function runGenerateWithMeta(meta = {}) {
   const signal = controller.signal;
   
   showSkeleton();
+
+  // Animate button press
+  submitBtn.classList.add('animate-ios-pop-in');
+  setTimeout(() => submitBtn.classList.remove('animate-ios-pop-in'), 320);
+
+  // Animate skeleton entrance
+  const skeleton = document.getElementById('skeletonContainer');
+  if (skeleton) {
+    skeleton.classList.add('animate-ios-pop-in');
+    setTimeout(() => skeleton.classList.remove('animate-ios-pop-in'), 320);
+  }
   
   try {
     const formData = new FormData();
@@ -1412,7 +1423,13 @@ async function runGenerateWithMeta(meta = {}) {
 
       // Hide the stale results container
       const rc = document.getElementById('resultsContainer');
-      if (rc) rc.classList.add('hidden');
+
+      // Animate saved pane entrance
+      const savedPane = document.getElementById('reviewerSavedPane');
+      if (savedPane) {
+        savedPane.classList.add('animate-ios-pop-in');
+        setTimeout(() => savedPane.classList.remove('animate-ios-pop-in'), 320);
+      }
 
       // Take the user to the Saved pane so they see the updated deck
       switchReviewerPane('saved');
@@ -1437,6 +1454,12 @@ async function runGenerateWithMeta(meta = {}) {
     await hideSkeletonRespectingMin();
     
     resultsContainer.classList.remove('hidden');
+
+    // Animate results entrance
+    if (resultsContainer) {
+      resultsContainer.classList.add('animate-ios-pop-in');
+      setTimeout(() => resultsContainer.classList.remove('animate-ios-pop-in'), 320);
+    }
     document.getElementById('saveToLibraryBtn').classList.remove('hidden');
     document.getElementById('shareReviewerBtn').classList.remove('hidden');
     document.getElementById('saveAsNoteBtn').classList.remove('hidden');
@@ -1820,6 +1843,12 @@ function showSharedReviewer() {
   const resultsContainer = document.getElementById('resultsContainer');
   resultsContainer.classList.remove('hidden');
 
+    // Animate results entrance
+    if (resultsContainer) {
+      resultsContainer.classList.add('animate-ios-pop-in');
+      setTimeout(() => resultsContainer.classList.remove('animate-ios-pop-in'), 320);
+    }
+
   renderSummary(data.summary);
   renderFlashcards(data.flashcards);
   renderQuiz(data.quiz);
@@ -1996,6 +2025,10 @@ function initResultsNav() {
 
         // Show target section
         const targetEl = getResultsSectionEl(id);
+        if (targetEl) {
+          targetEl.classList.add('animate-ios-pop-in');
+          setTimeout(() => targetEl.classList.remove('animate-ios-pop-in'), 320);
+        }
         if (targetEl) targetEl.classList.remove('hidden');
 
         setActiveResultsNav(id);

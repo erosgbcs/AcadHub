@@ -2232,6 +2232,13 @@ async function runQuickSummarize() {
 
 function openQuickSummarySheet() {
   document.getElementById('quickSummarySheet').classList.remove('hidden');
+
+  // Animate sheet entrance
+  const sheet = document.getElementById('quickSummarySheet');
+  if (sheet) {
+    sheet.classList.add('animate-ios-pop-in');
+    setTimeout(() => sheet.classList.remove('animate-ios-pop-in'), 320);
+  }
 }
 
 function closeQuickSummarySheet() {
