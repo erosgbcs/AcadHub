@@ -1382,9 +1382,26 @@
             <textarea id="libraryTextInput" rows="4" placeholder="Add subject information or leave blank to save a file." class="w-full text-sm"></textarea>
             <label for="libraryFileInput" class="block text-xs font-semibold">Files or pictures (optional — select multiple)</label>
             <input id="libraryFileInput" type="file" multiple accept=".pdf,.docx,.txt,.md,.rtf,.html,.htm,.png,.jpg,.jpeg,.webp" class="w-full text-xs" />
-            <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold btn-hover">
-              <i class="fa-solid fa-plus mr-2"></i>Save to library
-            </button>
+
+<!-- NEW: upload progress feedback -->
+<div id="libraryUploadProgress" class="hidden rounded-xl bg-white/5 border border-white/10 p-3">
+  <div class="flex items-center justify-between mb-2 gap-2">
+    <span class="text-xs font-semibold flex items-center gap-2 min-w-0">
+      <i class="fa-solid fa-cloud-arrow-up text-indigo-400 shrink-0"></i>
+      <span id="libraryUploadLabel" class="truncate" aria-live="polite" aria-atomic="true">Preparing…</span>
+    </span>
+    <span id="libraryUploadPercent" class="text-[11px] font-mono opacity-70 shrink-0">0%</span>
+  </div>
+  <div id="libraryUploadTrack" class="h-1.5 bg-white/10 rounded-full overflow-hidden" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+    <div id="libraryUploadFill" class="h-full bg-indigo-500 rounded-full transition-all duration-200" style="width:0%;"></div>
+  </div>
+  <ul id="libraryUploadFileList" class="mt-2 space-y-1 text-[11px]"></ul>
+</div>
+<!-- /NEW -->
+
+<button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold btn-hover">
+  <i class="fa-solid fa-plus mr-2"></i>Save to library
+</button>
           </form>
         </div>
         <div class="glass-card">

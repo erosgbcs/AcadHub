@@ -435,51 +435,125 @@ function toggleEvalModal() {
   modal.classList.toggle('hidden');
 }
 
+// Tracks the auto-hide timer so a fresh save can cancel a stale one.
+let _libraryUploadHideTimer = null;
+
 async function saveLibraryResource(event) {
   event.preventDefault();
-  
+
   const subject = document.getElementById('librarySubjectInput').value.trim();
-  const title = document.getElementById('libraryTitleInput').value.trim();
-  let textContent = document.getElementById('libraryTextInput').value.trim();
+  const title   = document.getElementById('libraryTitleInput').value.trim();
+  let   textContent = document.getElementById('libraryTextInput').value.trim();
   const fileInput = document.getElementById('libraryFileInput');
+  const files = Array.from(fileInput.files || []);
 
   // UI Loading state
   const submitBtn = event.target.querySelector('button[type="submit"]');
   const originalText = submitBtn.innerHTML;
-  submitBtn.innerHTML = '<i class="fa-solid fa-spinner animate-spin mr-2"></i>Extracting...';
   submitBtn.disabled = true;
+  fileInput.disabled = true;
+
+  // Progress UI refs
+  const progressBox      = document.getElementById('libraryUploadProgress');
+  const progressFill     = document.getElementById('libraryUploadFill');
+  const progressTrack    = document.getElementById('libraryUploadTrack');
+  const progressPercent  = document.getElementById('libraryUploadPercent');
+  const progressLabel    = document.getElementById('libraryUploadLabel');
+  const progressFileList = document.getElementById('libraryUploadFileList');
+
+  // Cancel any pending auto-hide from a previous run
+  if (_libraryUploadHideTimer) {
+    clearTimeout(_libraryUploadHideTimer);
+    _libraryUploadHideTimer = null;
+  }
+  if (progressFileList) progressFileList.innerHTML = '';
+
+  const setProgress = (pct, label) => {
+    const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+    if (progressFill)    progressFill.style.width = clamped + '%';
+    if (progressPercent) progressPercent.textContent = clamped + '%';
+    if (progressTrack)   progressTrack.setAttribute('aria-valuenow', String(clamped));
+    if (label != null && progressLabel) progressLabel.textContent = label;
+  };
 
   try {
-    // If a file is uploaded, extract the text!
-    if (fileInput.files.length > 0) {
-      const file = fileInput.files[0];
-      // Note: extractTextFromFile is the function I gave you in the previous step
-      const extractedText = await extractTextFromFile(file); 
-      
-      // Combine user notes with the file's text
-      textContent += `\n\n--- Extracted from ${file.name} ---\n\n` + extractedText;
+    if (files.length > 0) {
+      // Show progress UI
+      if (progressBox) progressBox.classList.remove('hidden');
+      submitBtn.innerHTML = '<i class="fa-solid fa-spinner animate-spin mr-2"></i>Extracting…';
+      setProgress(0, `Processing ${files.length} file${files.length === 1 ? '' : 's'}…`);
+
+      // One status row per selected file
+      const rows = files.map(f => {
+        const li = document.createElement('li');
+        li.className = 'flex items-center gap-2 opacity-70';
+        li.innerHTML = `
+          <i class="fa-solid fa-circle-notch fa-spin text-indigo-400 shrink-0"></i>
+          <span class="truncate flex-1">${escapeHtml(f.name)}</span>
+          <span class="text-[10px] opacity-60 shrink-0">queued</span>
+        `;
+        if (progressFileList) progressFileList.appendChild(li);
+        return li;
+      });
+
+      const total = files.length;
+      let succeeded = 0;
+      let failed    = 0;
+
+      for (let i = 0; i < total; i++) {
+        const file = files[i];
+        const row  = rows[i];
+        const iconEl = row ? row.querySelector('i') : null;
+        const pctEl  = row ? row.querySelector('span:last-child') : null;
+
+        setProgress((i / total) * 100, `Extracting ${i + 1} of ${total}…`);
+        if (row) row.classList.remove('opacity-70');
+        if (pctEl) pctEl.textContent = '…';
+
+        try {
+          // extractTextFromFile doesn't expose byte-level progress, so we
+          // update the bar at file boundaries. If it gains a progress
+          // callback later, wire it into setProgress() here.
+          const extractedText = await extractTextFromFile(file);
+          textContent += `\n\n--- Extracted from ${file.name} ---\n\n` + extractedText;
+          succeeded++;
+          if (iconEl) iconEl.className = 'fa-solid fa-circle-check text-emerald-400 shrink-0';
+          if (pctEl) pctEl.textContent = '100%';
+        } catch (err) {
+          console.error(`Extraction failed for ${file.name}:`, err);
+          failed++;
+          if (iconEl) iconEl.className = 'fa-solid fa-circle-exclamation text-rose-400 shrink-0';
+          if (pctEl) pctEl.textContent = 'error';
+          // Keep going with remaining files.
+        }
+
+        setProgress(((i + 1) / total) * 100, `Extracting ${i + 1} of ${total}…`);
+      }
+
+      setProgress(100, failed > 0
+        ? `Saving… (${succeeded} ok, ${failed} failed)`
+        : 'Saving to library…');
+
+    } else {
+      submitBtn.innerHTML = '<i class="fa-solid fa-spinner animate-spin mr-2"></i>Saving…';
     }
 
-    // Save to your library database
-    // If you have a specific database array, push to it here.
+    // Save to library
     const newResource = {
-      id: generateId(), // Uses your generateId() function from core.js
+      id: generateId(),
       subject: subject,
       title: title,
       text: textContent,
       date: new Date().toISOString()
     };
 
-    // 💾 SAVE TO LOCAL STORAGE (or Firestore)
     const existingLibrary = safeLocalStorageGet('acadhub_library_resources', []);
     existingLibrary.push(newResource);
     safeLocalStorageSet('acadhub_library_resources', existingLibrary);
 
-    // If you are using Firebase, you would add your db.collection save here too
-
     // Reset form and refresh UI
     event.target.reset();
-    if (typeof renderSubjectLibrary === 'function') renderSubjectLibrary(); 
+    if (typeof renderSubjectLibrary === 'function') renderSubjectLibrary();
     showNotification('Saved! Text extracted and ready for AI.', 'success');
 
   } catch (error) {
@@ -489,6 +563,18 @@ async function saveLibraryResource(event) {
     // Restore button
     submitBtn.innerHTML = originalText;
     submitBtn.disabled = false;
+    fileInput.disabled = false;
+
+    // Keep the bar visible briefly, then hide & reset
+    if (progressBox && !progressBox.classList.contains('hidden')) {
+      setProgress(100, 'Done');
+      _libraryUploadHideTimer = setTimeout(() => {
+        if (progressBox) progressBox.classList.add('hidden');
+        setProgress(0, 'Preparing…');
+        if (progressFileList) progressFileList.innerHTML = '';
+        _libraryUploadHideTimer = null;
+      }, 1500);
+    }
   }
 }
 function submitEval() {
