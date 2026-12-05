@@ -445,7 +445,34 @@ async function saveLibraryResource(event) {
   const text = document.getElementById('libraryTextInput').value.trim();
   const fileInput = document.getElementById('libraryFileInput');
   const files = fileInput?.files ? Array.from(fileInput.files) : [];
-  
+
+  // Progress UI refs
+  const progressBox      = document.getElementById('libraryUploadProgress');
+  const progressFill     = document.getElementById('libraryUploadFill');
+  const progressTrack    = document.getElementById('libraryUploadTrack');
+  const progressPercent  = document.getElementById('libraryUploadPercent');
+  const progressLabel    = document.getElementById('libraryUploadLabel');
+  const progressFileList = document.getElementById('libraryUploadFileList');
+
+  // Submit button for loading state
+  const submitBtn = event.target.querySelector('button[type="submit"]');
+  const originalBtnText = submitBtn?.innerHTML;
+
+  // Cancel any pending auto-hide from a previous run
+  if (_libraryUploadHideTimer) {
+    clearTimeout(_libraryUploadHideTimer);
+    _libraryUploadHideTimer = null;
+  }
+  if (progressFileList) progressFileList.innerHTML = '';
+
+  const setProgress = (pct, label) => {
+    const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+    if (progressFill)    progressFill.style.width = clamped + '%';
+    if (progressPercent) progressPercent.textContent = clamped + '%';
+    if (progressTrack)   progressTrack.setAttribute('aria-valuenow', String(clamped));
+    if (label != null && progressLabel) progressLabel.textContent = label;
+  };
+
   if (!text && files.length === 0) {
     showNotification('Add some text or choose file(s) to save.', 'warning');
     return;
@@ -459,55 +486,137 @@ async function saveLibraryResource(event) {
   }
 
   try {
-    // If text was provided without files (or alongside), save the text note first if desired or combine
-    if (text || files.length === 0) {
-      const textRecord = {
-        id: generateId(),
-        subject,
-        title: baseTitle || 'Notes & Excerpts',
-        text,
-        searchText: text,
-        fileName: '',
-        mimeType: '',
-        type: 'text',
-        blob: null,
-        createdAt: Date.now(),
-      };
-      await subjectLibraryRequest('readwrite', 'put', textRecord);
-    }
+    if (files.length > 0) {
+      // Show progress UI
+      if (progressBox) progressBox.classList.remove('hidden');
+      if (submitBtn) submitBtn.innerHTML = '<i class="fa-solid fa-spinner animate-spin mr-2"></i>Extracting…';
+      setProgress(0, `Processing ${files.length} file${files.length === 1 ? '' : 's'}…`);
 
-    // Save each uploaded file individually with extracted text
-    for (let index = 0; index < files.length; index++) {
-      const file = files[index];
-      let uploadedText = '';
-      try {
-        uploadedText = await extractLibrarySearchText(file);
-      } catch (err) {
-        console.warn(`Text extraction warning for ${file.name}:`, err);
+      // One status row per selected file
+      const rows = files.map(f => {
+        const li = document.createElement('li');
+        li.className = 'flex items-center gap-2 opacity-70';
+        li.innerHTML = `
+          <i class="fa-solid fa-circle-notch fa-spin text-indigo-400 shrink-0"></i>
+          <span class="truncate flex-1">${escapeHtml(f.name)}</span>
+          <span class="text-[10px] opacity-60 shrink-0">queued</span>
+        `;
+        if (progressFileList) progressFileList.appendChild(li);
+        return li;
+      });
+
+      // Save text note first if provided
+      if (text) {
+        const textRecord = {
+          id: generateId(),
+          subject,
+          title: baseTitle || 'Notes & Excerpts',
+          text,
+          searchText: text,
+          fileName: '',
+          mimeType: '',
+          type: 'text',
+          blob: null,
+          createdAt: Date.now(),
+        };
+        await subjectLibraryRequest('readwrite', 'put', textRecord);
       }
 
-      const fileRecord = {
-        id: generateId(),
-        subject,
-        title: files.length > 1 ? `${baseTitle || file.name} (${index + 1})` : (baseTitle || file.name),
-        text: '',
-        searchText: uploadedText,
-        fileName: file.name,
-        mimeType: file.type,
-        type: file.type.startsWith('image/') ? 'image' : 'file',
-        blob: file,
-        createdAt: Date.now() + index, // slight offset to keep order
-      };
-      await subjectLibraryRequest('readwrite', 'put', fileRecord);
+      // Save each uploaded file individually with extracted text
+      const total = files.length;
+      let succeeded = 0;
+      let failed = 0;
+
+      for (let index = 0; index < total; index++) {
+        const file = files[index];
+        const row  = rows[index];
+        const iconEl = row ? row.querySelector('i') : null;
+        const pctEl  = row ? row.querySelector('span:last-child') : null;
+
+        setProgress((index / total) * 100, `Extracting ${index + 1} of ${total}…`);
+        if (row) row.classList.remove('opacity-70');
+        if (pctEl) pctEl.textContent = '…';
+
+        let uploadedText = '';
+        try {
+          uploadedText = await extractLibrarySearchText(file);
+          succeeded++;
+          if (iconEl) iconEl.className = 'fa-solid fa-circle-check text-emerald-400 shrink-0';
+          if (pctEl) pctEl.textContent = '100%';
+        } catch (err) {
+          console.warn(`Text extraction warning for ${file.name}:`, err);
+          failed++;
+          if (iconEl) iconEl.className = 'fa-solid fa-circle-exclamation text-rose-400 shrink-0';
+          if (pctEl) pctEl.textContent = 'error';
+        }
+
+        const fileRecord = {
+          id: generateId(),
+          subject,
+          title: total > 1 ? `${baseTitle || file.name} (${index + 1})` : (baseTitle || file.name),
+          text: '',
+          searchText: uploadedText,
+          fileName: file.name,
+          mimeType: file.type,
+          type: file.type.startsWith('image/') ? 'image' : 'file',
+          blob: file,
+          createdAt: Date.now() + index,
+        };
+        await subjectLibraryRequest('readwrite', 'put', fileRecord);
+
+        setProgress(((index + 1) / total) * 100, `Extracting ${index + 1} of ${total}…`);
+      }
+
+      setProgress(100, failed > 0
+        ? `Saving… (${succeeded} ok, ${failed} failed)`
+        : 'Saving to library…');
+
+    } else {
+      // Text-only submission
+      if (submitBtn) submitBtn.innerHTML = '<i class="fa-solid fa-spinner animate-spin mr-2"></i>Saving…';
+      if (progressBox) progressBox.classList.remove('hidden');
+      setProgress(50, 'Saving…');
+      if (text) {
+        const textRecord = {
+          id: generateId(),
+          subject,
+          title: baseTitle || 'Notes & Excerpts',
+          text,
+          searchText: text,
+          fileName: '',
+          mimeType: '',
+          type: 'text',
+          blob: null,
+          createdAt: Date.now(),
+        };
+        await subjectLibraryRequest('readwrite', 'put', textRecord);
+      }
     }
 
     await backupLibraryAfterChange();
     document.getElementById('libraryResourceForm').reset();
     await renderSubjectLibrary();
     showNotification(files.length > 1 ? `Successfully saved ${files.length} files & notes!` : 'Saved to your subject library.', 'success');
+
   } catch (error) {
     console.error('Subject library save failed:', error);
     showNotification(error.message || 'Could not save items to the subject library.', 'error');
+  } finally {
+    // Restore button
+    if (submitBtn) {
+      submitBtn.innerHTML = originalBtnText || 'Save';
+    }
+
+    // Keep the bar visible briefly, then hide & reset
+    if (progressBox && !progressBox.classList.contains('hidden')) {
+      setProgress(100, 'Done');
+      _libraryUploadHideTimer = setTimeout(() => {
+        if (progressBox) progressBox.classList.add('hidden');
+        setProgress(0, 'Preparing…');
+        if (progressFileList) progressFileList.innerHTML = '';
+        _libraryUploadHideTimer = null;
+      }, 1500);
+    }
   }
 }
 
