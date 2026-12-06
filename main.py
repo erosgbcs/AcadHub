@@ -843,27 +843,58 @@ def health() -> dict:
 
 
 @app.post("/api/generate-reviewer")
-async def generate_reviewer(
-    request: Request,
-    notes: str | None = Form(None),
-    file: list[UploadFile] = File(default=[]),
-    quiz_types: str | None = Form(None),
-    num_flashcards: int = Form(10),
-    use_internet: bool = Form(False),
-    enrich_count: int = Form(5),
-):
+async def generate_reviewer(request: Request):
+    # --- Accept BOTH FormData and JSON, with any field type ---
+    content_type = (request.headers.get("content-type") or "").lower()
+    if "application/json" in content_type:
+        body = await request.json()
+    else:
+        form = await request.form()
+        body = {k: form.get(k) for k in form.keys()}
+
+    notes = (body.get("notes") or "").strip() if isinstance(body.get("notes"), str) else ""
+    quiz_types_raw = body.get("quiz_types")
+    num_flashcards_raw = body.get("num_flashcards")
+
+    # Safe coercions — never 422 on empty string / None / "abc"
+    try:
+        num_flashcards = max(1, min(int(num_flashcards_raw or 10), 50))
+    except (TypeError, ValueError):
+        num_flashcards = 10
+
+    if isinstance(quiz_types_raw, str):
+        quiz_types_str = quiz_types_raw
+    elif isinstance(quiz_types_raw, dict):
+        quiz_types_str = json.dumps(quiz_types_raw)
+    else:
+        quiz_types_str = None
+
+    # Gather uploaded files (works for FormData; JSON path skips uploads)
+    upload_files: list[UploadFile] = []
+    if "application/json" not in content_type:
+        form = await request.form()
+        for key in form.keys():
+            values = form.getlist(key) if hasattr(form, "getlist") else [form.get(key)]
+            for v in values:
+                if isinstance(v, UploadFile) or (hasattr(v, "filename") and v.filename):
+                    upload_files.append(v)
+
     uid, email, credits_left = check_usage(request, "reviewer")
-    text = await read_notes(notes, file)
+    text = await read_notes(notes, upload_files)
     started = time.time()
-    result = await generate_with_ai(text, parse_quiz_types(quiz_types), max(1, min(num_flashcards, 50)))
-    new_used, limit = record_usage(uid, email, "reviewer", result.get("_provider"), int((time.time() - started) * 1000))
-    headers = {
-        "X-Usage-Remaining": str(credits_left),
-        "X-Usage-Limit": "0",
-    }
-    return JSONResponse(content=result, headers=headers)
+    result = await generate_with_ai(text, parse_quiz_types(quiz_types_str), num_flashcards)
+    record_usage(uid, email, "reviewer", result.get("_provider"), int((time.time() - started) * 1000))
 
-
+    # Refresh credits AFTER deduction so header is accurate
+    credits_after = _get_limit_for(uid, email)
+    return JSONResponse(
+        content=result,
+        headers={
+            "X-Usage-Remaining": str(credits_after),
+            "X-Usage-Limit": "0",
+        },
+    )
+  
 @app.post("/api/summary")
 async def summary(
     request: Request,

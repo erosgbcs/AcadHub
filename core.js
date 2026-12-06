@@ -1385,9 +1385,9 @@ async function runGenerateWithMeta(meta = {}) {
     };
     
     formData.append('quiz_types', JSON.stringify(quizTypes));
-    formData.append('num_flashcards', document.getElementById('numFlashcards').value || '10');
-    formData.append('use_internet', document.getElementById('useInternet').checked);
-    formData.append('enrich_count', document.getElementById('enrichCount').value || '5');
+formData.append('num_flashcards', String(document.getElementById('numFlashcards')?.value || '10'));
+formData.append('use_internet', String(!!document.getElementById('useInternet')?.checked));
+formData.append('enrich_count', String(document.getElementById('enrichCount')?.value || '5'));
     
     const result = await apiCall(API_ENDPOINTS.generateAI, { formData, signal });
     updateUsageHintFromResponse(result);
