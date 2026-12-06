@@ -468,7 +468,12 @@ async function handleGenerate() {
     
   } catch (error) {
     console.error('Generation error:', error);
-    showNotification('Generation failed. Please try again.', 'error');
+    // Show the specific error message from the API
+    let errorMsg = 'Generation failed. Please try again.';
+    if (error && error.message) {
+      errorMsg = error.message;
+    }
+    showNotification(errorMsg, 'error');
   } finally {
     reviewInProgress = false;
     if (el.submitBtn) {
