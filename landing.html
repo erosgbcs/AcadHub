@@ -1,0 +1,1843 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AcadHub — Turn your notes into a study system that actually works</title>
+<meta name="description" content="AcadHub is an AI-powered academic workspace: paste your notes and get flashcards, quizzes, and summaries. Built-in study planner, XP system, and offline support.">
+<meta name="theme-color" content="#F2F5FB">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+<script>
+  // Theme initialization (Run before paint to prevent flash of incorrect theme)
+  (function() {
+    var savedTheme = localStorage.getItem('theme');
+    var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
+      document.documentElement.setAttribute('data-theme', 'dark');
+      document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0B1121');
+    }
+  })();
+</script>
+
+<style>
+/* ==========================================================================
+   1. DESIGN TOKENS — Cobalt Paper palette
+   ========================================================================== */
+:root{
+  /* ---- Core palette (Light) ---- */
+  --bg:        #F2F5FB;
+  --surface:   #FFFFFF;
+  --text:      #101828;
+  --muted:     #667A96;
+  --line:      rgba(16,24,40,.12);
+  --accent:    #2B4BFF;
+  --accent-fg: #FFFFFF;
+
+  /* ---- Semantic aliases ---- */
+  --paper:       var(--bg);
+  --paper-soft:  #E8EEF9;                 
+  --card:        var(--surface);
+  --ink:         var(--text);
+  --ink-2:       #344054;                 
+  --line-strong: rgba(16,24,40,.22);
+
+  /* ---- Deep navy family ---- */
+  --pine-deep:   #0A1440;                 
+  --pine:        #1A2D7A;                 
+  --pine-soft:   #4B6BFF;                 
+  --mint:        #C7D2FE;                 
+
+  /* ---- Auxiliary ---- */
+  --accent-soft: #5B76FF;                 
+  --amber:       #8A5A12;                 
+
+  /* ---- Type ---- */
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-sans:    "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono:    "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* ---- Geometry ---- */
+  --r-sm: 8px;
+  --r:    14px;
+  --r-lg: 20px;
+  --maxw: 1180px;
+  --pad:  clamp(20px, 4vw, 40px);
+}
+
+/* ==========================================================================
+   1.5. DARK THEME OVERRIDES
+   Deep navy tones instead of pure black to maintain the "Cobalt" identity.
+   ========================================================================== */
+[data-theme="dark"] {
+  --bg:        #0B1121;
+  --surface:   #121A2F;
+  --text:      #F3F6FC;
+  --muted:     #94A3B8;
+  --line:      rgba(255,255,255,.1);
+  --accent:    #4B6BFF;
+  --accent-fg: #FFFFFF;
+
+  --paper:       var(--bg);
+  --paper-soft:  #0F172A;
+  --card:        var(--surface);
+  --ink:         var(--text);
+  --ink-2:       #CBD5E1;
+  --line-strong: rgba(255,255,255,.2);
+
+  --pine-deep:   #050A16;
+  --pine:        #2B4BFF;
+  --pine-soft:   #4B6BFF;
+  --mint:        #C7D2FE;
+
+  --accent-soft: #6E8AFF;
+  --amber:       #FBBF24;
+
+  /* Dark mode specific element overrides */
+  & .pill--on   { background: rgba(75, 107, 255, 0.2); color: #A5B4FC; }
+  & .pill--due  { background: rgba(251, 191, 36, 0.15); color: #FBBF24; }
+  & .pill--new  { background: rgba(148, 163, 184, 0.15); color: #CBD5E1; }
+  & .pill--done { background: rgba(148, 163, 184, 0.1); color: #94A3B8; }
+  & .mock-live  { background: rgba(75, 107, 255, 0.15); color: #A5B4FC; }
+  & .mock-live .dot { background: var(--accent); }
+}
+
+/* ==========================================================================
+   2. RESET & BASE
+   ========================================================================== */
+*,*::before,*::after{ box-sizing:border-box; }
+html{ -webkit-text-size-adjust:100%; scroll-behavior:smooth; }
+
+body{
+  margin:0;
+  background:var(--paper);
+  color:var(--ink);
+  font-family:var(--font-sans);
+  font-size:16px;
+  line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility;
+  transition: background-color .3s ease, color .3s ease;
+}
+
+img{ display:block; max-width:100%; }
+a{ color:inherit; }
+button{ font:inherit; }
+
+:focus-visible{
+  outline:2px solid var(--accent);
+  outline-offset:3px;
+  border-radius:4px;
+}
+
+/* ==========================================================================
+   3. UTILITIES
+   ========================================================================== */
+.wrap{
+  width:100%;
+  max-width:var(--maxw);
+  margin-inline:auto;
+  padding-inline:var(--pad);
+}
+
+.visually-hidden{
+  position:absolute; width:1px; height:1px;
+  padding:0; margin:-1px; overflow:hidden;
+  clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+.skip-link{
+  position:absolute; left:16px; top:-100px;
+  z-index:100;
+  background:var(--ink); color:var(--paper);
+  padding:10px 16px; border-radius:999px;
+  font-size:14px; font-weight:600; text-decoration:none;
+  transition:top .18s ease;
+}
+.skip-link:focus{ top:16px; }
+
+/* ==========================================================================
+   4. TYPOGRAPHY
+   ========================================================================== */
+.display{
+  font-family:var(--font-display);
+  font-weight:400;
+  line-height:1.03;
+  letter-spacing:-0.02em;
+  margin:0;
+  font-variation-settings:"opsz" 72;
+}
+.display em{ font-style:italic; font-weight:300; }
+
+.eyebrow{
+  display:flex; align-items:center; gap:9px;
+  margin:0;
+  font-family:var(--font-mono);
+  font-size:11px;
+  letter-spacing:0.14em;
+  text-transform:uppercase;
+  color:var(--muted);
+}
+.eyebrow::before{
+  content:"";
+  width:6px; height:6px; border-radius:50%;
+  background:var(--accent-soft);
+  flex:none;
+}
+.eyebrow--light{ color:rgba(238,242,251,.6); }
+.eyebrow--light::before{ background:var(--mint); }
+
+/* ==========================================================================
+   5. BUTTONS
+   ========================================================================== */
+.btn{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  padding:12px 22px;
+  border:1px solid transparent;
+  border-radius:999px;
+  font-family:var(--font-sans);
+  font-size:15px;
+  font-weight:600;
+  line-height:1;
+  text-decoration:none;
+  cursor:pointer;
+  transition:background-color .16s ease, color .16s ease,
+             border-color .16s ease, transform .16s ease;
+}
+.btn:hover{ transform:translateY(-1px); }
+.btn:active{ transform:translateY(0); }
+.btn svg{ width:16px; height:16px; flex:none; }
+
+.btn--primary{ background:var(--ink); color:var(--paper); }
+.btn--primary:hover{ background:var(--accent); color:var(--accent-fg); }
+
+.btn--ghost{
+  background:transparent;
+  border-color:var(--line-strong);
+  color:var(--ink);
+}
+.btn--ghost:hover{ border-color:var(--ink); background:var(--card); }
+
+.btn--accent{ background:var(--accent); color:var(--accent-fg); }
+.btn--accent:hover{ background:#1F3EEA; color:var(--accent-fg); }
+
+/* ==========================================================================
+   6. NAV
+   ========================================================================== */
+.nav{
+  position:sticky; top:0; z-index:50;
+  background:color-mix(in srgb, var(--paper) 84%, transparent);
+  -webkit-backdrop-filter:blur(14px);
+  backdrop-filter:blur(14px);
+  border-bottom:1px solid transparent;
+  transition:border-color .2s ease, background-color .3s ease;
+}
+.nav.is-stuck{ border-bottom-color:var(--line); }
+
+.nav-inner{
+  display:flex; align-items:center; gap:clamp(16px,3vw,36px);
+  height:68px;
+}
+
+.brand{
+  display:flex; align-items:center; gap:9px;
+  font-size:19px; font-weight:700;
+  letter-spacing:-0.01em;
+  text-decoration:none;
+  flex:none;
+}
+.brand-mark{
+  width:26px; height:26px;
+  border-radius:7px;
+  background:var(--pine);
+  color:var(--mint);
+  display:grid; place-items:center;
+}
+.brand-mark svg{ width:15px; height:15px; }
+
+.nav-links{
+  display:flex; align-items:center; gap:26px;
+  margin-left:auto;
+  list-style:none; margin-block:0; padding:0;
+}
+.nav-links a{
+  font-size:14.5px;
+  color:var(--ink-2);
+  text-decoration:none;
+  transition:color .16s ease;
+}
+.nav-links a:hover{ color:var(--accent); }
+
+.nav-actions{ display:flex; align-items:center; gap:8px; }
+.nav-signin{
+  font-size:14.5px; font-weight:600;
+  text-decoration:none;
+  padding:10px 6px;
+  color:var(--ink-2);
+}
+.nav-signin:hover{ color:var(--accent); }
+.nav-actions .btn{ padding:10px 18px; font-size:14.5px; }
+
+/* Theme Toggle Button */
+.theme-toggle {
+  background: none;
+  border: none;
+  color: var(--ink-2);
+  padding: 8px;
+  margin-right: 4px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: color .16s ease, background-color .16s ease;
+}
+.theme-toggle:hover {
+  background: var(--paper-soft);
+  color: var(--accent);
+}
+.theme-toggle svg {
+  width: 18px;
+  height: 18px;
+}
+.theme-toggle .icon-moon { display: none; }
+[data-theme="dark"] .theme-toggle .icon-sun { display: none; }
+[data-theme="dark"] .theme-toggle .icon-moon { display: block; }
+
+/* ==========================================================================
+   7. HERO
+   ========================================================================== */
+.hero{ padding-block:clamp(48px,6vw,88px) clamp(60px,8vw,104px); }
+
+.hero-grid{
+  display:grid;
+  grid-template-columns:repeat(12,1fr);
+  gap:clamp(28px,4vw,60px);
+  align-items:center;
+}
+.hero-copy{ grid-column:1 / span 6; }
+.hero-art{  grid-column:7 / span 6; }
+
+.hero h1{
+  font-size:clamp(2.5rem, 5vw, 4.1rem);
+  margin-top:22px;
+  text-wrap:balance;
+}
+.hero-sub{
+  margin:22px 0 0;
+  max-width:46ch;
+  font-size:clamp(1rem,1.3vw,1.125rem);
+  color:var(--muted);
+  line-height:1.6;
+}
+.hero-cta{
+  display:flex; flex-wrap:wrap; gap:10px;
+  margin-top:32px;
+}
+.hero-note{
+  margin:18px 0 0;
+  font-family:var(--font-mono);
+  font-size:11.5px;
+  letter-spacing:.06em;
+  color:var(--muted);
+}
+
+/* ---------- Product mockup ---------- */
+.mock{
+  position:relative;
+  background:var(--card);
+  border:1px solid var(--line);
+  border-radius:var(--r-lg);
+  padding:14px;
+  box-shadow:
+    0 30px 60px -34px rgba(16,24,40,.35),
+    0 2px 6px rgba(16,24,40,.04);
+  transition: background-color .3s ease, border-color .3s ease;
+}
+[data-theme="dark"] .mock {
+  box-shadow: 0 30px 60px -34px rgba(0,0,0,.6);
+}
+
+.mock-bar{
+  display:flex; align-items:center; gap:10px;
+  padding:6px 8px 14px;
+  border-bottom:1px solid var(--paper-soft);
+  font-size:12px;
+}
+.mock-live{
+  display:inline-flex; align-items:center; gap:6px;
+  font-family:var(--font-mono);
+  font-size:10.5px; font-weight:500;
+  letter-spacing:.1em; text-transform:uppercase;
+  color:var(--pine-deep);
+  background:#E6ECFF;
+  padding:4px 9px; border-radius:999px;
+}
+.mock-live .dot{
+  width:6px; height:6px; border-radius:50%;
+  background:var(--accent);
+  animation:pulse 2.4s ease-in-out infinite;
+}
+@keyframes pulse{
+  0%,100%{ opacity:1; transform:scale(1); }
+  50%    { opacity:.45; transform:scale(.85); }
+}
+.mock-title{ font-weight:600; color:var(--ink); }
+.mock-date{
+  margin-left:auto;
+  font-family:var(--font-mono);
+  font-size:11px;
+  color:var(--muted);
+  white-space:nowrap;
+}
+
+.mock-rows{ padding:4px 0; }
+
+.row{
+  display:grid;
+  grid-template-columns:32px 1fr auto auto;
+  align-items:center;
+  gap:11px;
+  padding:9px 8px;
+  border-radius:10px;
+  transition:background-color .14s ease;
+}
+.row:hover{ background:var(--paper); }
+
+.av{
+  width:32px; height:32px;
+  border-radius:50%;
+  background:var(--av,var(--pine-deep));
+  color:#fff;
+  display:grid; place-items:center;
+  font-size:11px; font-weight:600;
+  letter-spacing:.02em;
+}
+.row-main{ min-width:0; }
+.row-main strong{
+  display:block;
+  font-size:13.5px; font-weight:600; line-height:1.3;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.row-main span{
+  display:block;
+  font-size:11.5px; color:var(--muted); line-height:1.3;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+
+.pill{
+  font-size:10.5px; font-weight:600;
+  letter-spacing:.02em;
+  padding:3px 9px;
+  border-radius:999px;
+  white-space:nowrap;
+}
+.pill--on   { background:#E6ECFF; color:#1A2D7A; }
+.pill--due  { background:#FEF0DC; color:#8A5A12; }
+.pill--new  { background:#EDF0F6; color:#3B4657; }
+.pill--done { background:#F1F3F7; color:#475569; }
+
+.row-time{
+  font-family:var(--font-mono);
+  font-size:11.5px;
+  color:var(--muted);
+  min-width:38px;
+  text-align:right;
+}
+
+.mock-foot{
+  display:flex; align-items:center; gap:12px;
+  padding:13px 8px 4px;
+  border-top:1px solid var(--paper-soft);
+  font-family:var(--font-mono);
+  font-size:11px;
+  color:var(--muted);
+}
+.mock-bar-track{
+  flex:1; height:5px; border-radius:999px;
+  background:var(--paper-soft);
+  overflow:hidden;
+}
+.mock-bar-track i{
+  display:block; height:100%;
+  width:62%;
+  border-radius:999px;
+  background:var(--pine-soft);
+}
+
+.mock-chip{
+  position:absolute;
+  left:-16px; bottom:62px;
+  display:inline-flex; align-items:center; gap:7px;
+  padding:9px 14px;
+  border-radius:999px;
+  background:var(--pine);
+  color:#E6ECFF;
+  font-size:12px; font-weight:600;
+  box-shadow:0 14px 30px -16px rgba(10,20,64,.8);
+}
+.mock-chip svg{ width:13px; height:13px; color:var(--mint); }
+
+/* ==========================================================================
+   8. STRIP
+   ========================================================================== */
+.strip{ padding-block:clamp(28px,4vw,44px); border-block:1px solid var(--line); transition: border-color .3s ease; }
+.strip-inner{
+  display:flex; align-items:baseline; gap:clamp(16px,3vw,32px);
+  flex-wrap:wrap;
+}
+.strip-label{
+  font-family:var(--font-mono);
+  font-size:11px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--muted);
+  flex:none;
+}
+.strip-list{
+  display:flex; flex-wrap:wrap;
+  gap:8px 22px;
+  list-style:none; margin:0; padding:0;
+  font-size:14.5px;
+  color:var(--ink-2);
+}
+.strip-list li{ display:flex; align-items:center; gap:22px; }
+.strip-list li:not(:last-child)::after{
+  content:"";
+  width:3px; height:3px; border-radius:50%;
+  background:var(--line-strong);
+  margin-left:22px;
+}
+
+/* ==========================================================================
+   9. SECTION RHYTHM
+   ========================================================================== */
+.sec{ padding-block:clamp(64px,9vw,116px); }
+section{ scroll-margin-top:88px; }
+
+.sec-head{ max-width:640px; margin-bottom:clamp(32px,5vw,56px); }
+.sec-title{
+  font-size:clamp(2rem,3.8vw,3rem);
+  margin-top:18px;
+  text-wrap:balance;
+}
+.sec-sub{
+  margin:16px 0 0;
+  max-width:54ch;
+  font-size:1.0625rem;
+  color:var(--muted);
+}
+
+/* ==========================================================================
+   10. BENTO GRID
+   ========================================================================== */
+.bento{
+  display:grid;
+  grid-template-columns:repeat(12,1fr);
+  gap:14px;
+}
+
+.cell{
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  padding:26px;
+  background:var(--card);
+  border:1px solid var(--line);
+  border-radius:var(--r);
+  min-height:180px;
+  transition: background-color .3s ease, border-color .3s ease;
+}
+
+.cell-icon{
+  width:34px; height:34px;
+  border-radius:9px;
+  background:var(--paper-soft);
+  color:var(--pine);
+  display:grid; place-items:center;
+  flex:none;
+  transition: background-color .3s ease, color .3s ease;
+}
+
+.cell-icon svg{ width:17px; height:17px; }
+
+.cell-body{ margin-top:auto; position:relative; z-index:2; }
+.cell h3{
+  margin:0 0 6px;
+  font-size:1.0625rem;
+  font-weight:600;
+  letter-spacing:-0.012em;
+  line-height:1.3;
+}
+.cell p{
+  margin:0;
+  font-size:14.5px;
+  line-height:1.55;
+  color:var(--muted);
+}
+
+.cell--a{ grid-column:span 7; grid-row:span 2; }
+.cell--b{ grid-column:span 5; }
+.cell--c{ grid-column:span 5; }
+.cell--d{ grid-column:span 4; }
+.cell--e{ grid-column:span 3; }
+.cell--f{ grid-column:span 5; }
+
+.cell--photo{
+  position:relative;
+  padding:0;
+  min-height:400px;
+  overflow:hidden;
+  background:var(--pine-deep);
+  border-color:var(--pine-deep);
+}
+.cell--photo img{
+  position:absolute; inset:0;
+  width:100%; height:100%;
+  object-fit:cover;
+  z-index:1;
+  transition:transform .7s cubic-bezier(.2,.7,.3,1);
+}
+.cell--photo:hover img{ transform:scale(1.035); }
+.cell--photo .cell-body{
+  padding:28px;
+  color:#fff;
+  background:linear-gradient(to top,
+    rgba(10,20,64,.95) 0%,
+    rgba(10,20,64,.7) 50%,
+    rgba(10,20,64,0) 100%);
+}
+.cell--photo h3{ font-size:1.35rem; color:#fff; }
+.cell--photo p{ 
+  color:rgba(255,255,255,.85); 
+  font-size:0.95rem; 
+  line-height: 1.5;
+  max-width:34ch; 
+}
+
+/* Mini visual: XP bar */
+.xp-bar{
+  height:6px; border-radius:999px;
+  background:var(--paper-soft);
+  overflow:hidden;
+  margin-bottom:2px;
+  transition: background-color .3s ease;
+}
+.xp-bar i{
+  display:block; height:100%;
+  width:68%;
+  border-radius:999px;
+  background:var(--pine-soft);
+}
+.xp-labels{
+  display:flex; justify-content:space-between;
+  font-family:var(--font-mono);
+  font-size:10.5px;
+  color:var(--muted);
+}
+
+/* Mini visual: integration chips */
+.chips{
+  display:flex; flex-wrap:wrap; gap:6px;
+  margin-bottom:2px;
+  list-style:none; margin-block:0 0; padding:0;
+}
+.chips li{
+  font-family:var(--font-mono);
+  font-size:10.5px;
+  letter-spacing:.04em;
+  padding:4px 9px;
+  border-radius:999px;
+  background:var(--paper-soft);
+  color:var(--ink-2);
+  transition: background-color .3s ease, color .3s ease;
+}
+
+/* ==========================================================================
+   11. STEPS
+   ========================================================================== */
+.steps{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:clamp(20px,3vw,40px);
+  align-items:start;
+}
+.step{ padding-top:22px; border-top:1px solid var(--line-strong); transition: border-color .3s ease; }
+.step:nth-child(2){ margin-top:38px; }
+.step:nth-child(3){ margin-top:76px; }
+
+.step-num{
+  display:block;
+  font-family:var(--font-display);
+  font-size:2.6rem;
+  line-height:1;
+  color:var(--accent);
+  margin-bottom:14px;
+}
+.step h3{
+  margin:0 0 8px;
+  font-size:1.125rem;
+  font-weight:600;
+  letter-spacing:-0.012em;
+}
+.step p{ margin:0; font-size:14.5px; color:var(--muted); line-height:1.6; }
+
+/* ==========================================================================
+   12. DARK BAND
+   ========================================================================== */
+.band{
+  background:var(--pine-deep);
+  color:#EEF2FB;
+  padding-block:clamp(56px,8vw,96px);
+  transition: background-color .3s ease;
+}
+.band-grid{
+  display:grid;
+  grid-template-columns:repeat(12,1fr);
+  gap:clamp(28px,4vw,56px);
+  align-items:start;
+}
+.band-lead{ grid-column:1 / span 4; }
+.band-lead h2{
+  font-size:clamp(1.8rem,3vw,2.5rem);
+  margin-top:18px;
+  color:#fff;
+  text-wrap:balance;
+}
+.band-lead p{
+  margin:16px 0 0;
+  font-size:15px;
+  color:rgba(238,242,251,.66);
+  max-width:34ch;
+}
+
+.stats{
+  grid-column:6 / span 7;
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:clamp(24px,3vw,40px) clamp(20px,3vw,44px);
+  list-style:none; margin:0; padding:0;
+}
+.stat{
+  padding-top:18px;
+  border-top:1px solid rgba(238,242,251,.16);
+}
+.stat-num{
+  display:block;
+  font-family:var(--font-display);
+  font-size:clamp(2.4rem,4vw,3.4rem);
+  line-height:1;
+  color:var(--mint);
+  letter-spacing:-0.02em;
+}
+.stat-label{
+  display:block;
+  margin-top:10px;
+  font-size:13.5px;
+  line-height:1.5;
+  color:rgba(238,242,251,.7);
+  max-width:22ch;
+}
+
+/* ==========================================================================
+   13. QUOTE
+   ========================================================================== */
+.quote-sec{ padding-block:clamp(64px,9vw,116px); }
+.quote{
+  margin:0;
+  display:grid;
+  grid-template-columns:repeat(12,1fr);
+  gap:clamp(24px,4vw,48px);
+}
+.quote blockquote{
+  grid-column:2 / span 9;
+  margin:0;
+  font-family:var(--font-display);
+  font-size:clamp(1.5rem,3vw,2.4rem);
+  line-height:1.22;
+  letter-spacing:-0.015em;
+  text-wrap:balance;
+}
+.quote blockquote em{ font-style:italic; color:var(--accent); }
+
+.quote figcaption{
+  grid-column:2 / span 9;
+  display:flex; align-items:center; gap:14px;
+  padding-top:24px;
+  border-top:1px solid var(--line);
+  margin-top:8px;
+  transition: border-color .3s ease;
+}
+.quote figcaption img{
+  width:46px; height:46px;
+  border-radius:50%;
+  object-fit:cover;
+  flex:none;
+}
+.quote figcaption strong{
+  display:block;
+  font-size:14.5px;
+  font-weight:600;
+}
+.quote figcaption span{
+  display:block;
+  font-size:13.5px;
+  color:var(--muted);
+}
+
+/* ==========================================================================
+   14. PRICING
+   ========================================================================== */
+.pricing-grid{
+  display:grid;
+  grid-template-columns:repeat(12,1fr);
+  gap:clamp(32px,5vw,64px);
+  align-items:start;
+}
+.pricing-intro{ grid-column:1 / span 5; }
+.pricing-intro h2{
+  font-size:clamp(1.9rem,3.4vw,2.7rem);
+  margin-top:18px;
+  text-wrap:balance;
+}
+.pricing-intro p{
+  margin:18px 0 0;
+  font-size:15.5px;
+  color:var(--muted);
+  max-width:36ch;
+}
+.pricing-intro .mini-list{
+  list-style:none; margin:26px 0 0; padding:0;
+  display:grid; gap:10px;
+  font-size:14.5px; color:var(--ink-2);
+}
+.pricing-intro .mini-list li{
+  display:flex; align-items:flex-start; gap:10px;
+}
+.pricing-intro .mini-list svg{
+  width:16px; height:16px; flex:none;
+  margin-top:3px;
+  color:var(--pine-soft);
+}
+
+.plans{ grid-column:7 / span 6; }
+
+.plan{ padding-block:28px; border-top:1px solid var(--line-strong); transition: border-color .3s ease; }
+.plan:last-child{ border-bottom:1px solid var(--line-strong); }
+
+.plan-head{
+  display:flex; align-items:baseline; justify-content:space-between;
+  gap:16px; flex-wrap:wrap;
+}
+.plan h3{
+  margin:0;
+  font-size:1.125rem;
+  font-weight:600;
+  letter-spacing:-0.012em;
+}
+.plan-price{ margin:0; font-family:var(--font-mono); font-size:13px; color:var(--muted); }
+.plan-price .amount{
+  font-family:var(--font-display);
+  font-size:1.8rem;
+  color:var(--ink);
+  letter-spacing:-0.02em;
+  margin-right:4px;
+}
+.plan-desc{ margin:8px 0 18px; font-size:14.5px; color:var(--muted); }
+
+.plan-feats{
+  list-style:none; margin:0 0 22px; padding:0;
+  display:grid; gap:8px;
+  font-size:14.5px;
+  color:var(--ink-2);
+}
+.plan-feats li{ display:flex; align-items:flex-start; gap:10px; }
+.plan-feats svg{
+  width:15px; height:15px; flex:none;
+  margin-top:4px;
+  color:var(--pine-soft);
+}
+
+/* ==========================================================================
+   15. FAQ
+   ========================================================================== */
+.faq-grid{
+  display:grid;
+  grid-template-columns:repeat(12,1fr);
+  gap:clamp(24px,4vw,56px);
+  align-items:start;
+}
+.faq-head{ grid-column:1 / span 4; }
+.faq-head h2{
+  font-size:clamp(1.7rem,2.8vw,2.2rem);
+  margin-top:18px;
+}
+.faq-list{ grid-column:6 / span 7; }
+
+.faq-item{ border-top:1px solid var(--line); transition: border-color .3s ease; }
+.faq-item:last-child{ border-bottom:1px solid var(--line); }
+
+.faq-item summary{
+  display:flex; align-items:center; justify-content:space-between;
+  gap:20px;
+  padding:20px 0;
+  font-size:15.5px;
+  font-weight:600;
+  letter-spacing:-0.005em;
+  cursor:pointer;
+  list-style:none;
+}
+.faq-item summary::-webkit-details-marker{ display:none; }
+.faq-item summary::after{
+  content:"+";
+  font-family:var(--font-mono);
+  font-size:19px;
+  line-height:1;
+  color:var(--accent);
+  flex:none;
+  transition:transform .18s ease;
+}
+.faq-item[open] summary::after{ content:"–"; }
+
+.faq-item p{
+  margin:0 0 22px;
+  max-width:58ch;
+  font-size:14.5px;
+  line-height:1.65;
+  color:var(--muted);
+}
+
+/* ==========================================================================
+   16. FINAL CTA
+   ========================================================================== */
+.cta{
+  background:var(--pine-deep);
+  color:#EEF2FB;
+  padding-block:clamp(64px,9vw,110px);
+  transition: background-color .3s ease;
+}
+.cta-grid{
+  display:grid;
+  grid-template-columns:repeat(12,1fr);
+  gap:clamp(28px,4vw,56px);
+  align-items:end;
+}
+.cta-copy{ grid-column:1 / span 7; }
+.cta-copy h2{
+  font-size:clamp(2rem,4vw,3.2rem);
+  color:#fff;
+  margin-top:18px;
+  text-wrap:balance;
+}
+.cta-copy p{
+  margin:18px 0 0;
+  max-width:44ch;
+  font-size:15.5px;
+  color:rgba(238,242,251,.7);
+}
+
+.cta-form-col{ grid-column:9 / span 4; }
+
+.cta-form{ display:flex; flex-wrap:wrap; gap:10px; }
+.cta-form input{
+  flex:1 1 100%;
+  padding:13px 18px;
+  border-radius:999px;
+  border:1px solid rgba(238,242,251,.22);
+  background:rgba(255,255,255,.06);
+  color:#fff;
+  font-family:var(--font-sans);
+  font-size:15px;
+}
+.cta-form input::placeholder{ color:rgba(238,242,251,.45); }
+.cta-form input:focus{
+  outline:2px solid var(--mint);
+  outline-offset:2px;
+}
+.cta-form .btn{ flex:1 1 100%; }
+
+.cta-note{
+  margin:14px 0 0;
+  min-height:20px;
+  font-family:var(--font-mono);
+  font-size:12px;
+  line-height:1.5;
+  color:var(--mint);
+}
+
+/* ==========================================================================
+   17. FOOTER
+   ========================================================================== */
+.footer{
+  background:var(--paper-soft);
+  border-top:1px solid var(--line);
+  padding-block:clamp(44px,6vw,72px) 32px;
+  transition: background-color .3s ease, border-color .3s ease;
+}
+.footer-grid{
+  display:grid;
+  grid-template-columns:repeat(12,1fr);
+  gap:clamp(28px,4vw,48px);
+}
+.footer-brand{ grid-column:1 / span 4; }
+.footer-brand p{
+  margin:16px 0 0;
+  max-width:26ch;
+  font-size:14px;
+  color:var(--muted);
+  line-height:1.6;
+}
+
+.footer-cols{
+  grid-column:6 / span 7;
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:clamp(20px,3vw,36px);
+}
+.footer-cols h4{
+  margin:0 0 14px;
+  font-family:var(--font-mono);
+  font-size:10.5px;
+  letter-spacing:.14em;
+  text-transform:uppercase;
+  color:var(--muted);
+  font-weight:500;
+}
+.footer-cols ul{
+  list-style:none; margin:0; padding:0;
+  display:grid; gap:10px;
+}
+.footer-cols a{
+  font-size:14.5px;
+  color:var(--ink-2);
+  text-decoration:none;
+  transition:color .16s ease;
+}
+.footer-cols a:hover{ color:var(--accent); }
+
+.footer-fine{
+  display:flex; flex-wrap:wrap; gap:12px 28px;
+  justify-content:space-between;
+  margin-top:clamp(36px,5vw,56px);
+  padding-top:24px;
+  border-top:1px solid var(--line);
+  font-family:var(--font-mono);
+  font-size:11.5px;
+  color:var(--muted);
+  transition: border-color .3s ease;
+}
+
+/* ==========================================================================
+   18. RESPONSIVE
+   ========================================================================== */
+@media (max-width:1024px){
+  .hero-copy{ grid-column:1 / span 6; }
+  .hero-art{  grid-column:7 / span 6; }
+  .cell--a{ grid-column:span 12; grid-row:auto; min-height:340px; }
+  .cell--b,.cell--c{ grid-column:span 6; }
+  .cell--d{ grid-column:span 5; }
+  .cell--e{ grid-column:span 3; }
+  .cell--f{ grid-column:span 4; }
+}
+
+@media (max-width:900px){
+  .nav-links{ display:none; }
+  .nav-actions{ margin-left:auto; }
+
+  .hero-grid{ grid-template-columns:1fr; }
+  .hero-copy, .hero-art{ grid-column:1 / -1; }
+  .hero-art{ margin-top:8px; }
+  .mock-chip{ left:auto; right:12px; bottom:-16px; }
+
+  .band-grid{ grid-template-columns:1fr; }
+  .band-lead, .stats{ grid-column:1 / -1; }
+
+  .quote blockquote,
+  .quote figcaption{ grid-column:1 / -1; }
+
+  .pricing-grid{ grid-template-columns:1fr; }
+  .pricing-intro, .plans{ grid-column:1 / -1; }
+
+  .faq-grid{ grid-template-columns:1fr; }
+  .faq-head, .faq-list{ grid-column:1 / -1; }
+
+  .cta-grid{ grid-template-columns:1fr; }
+  .cta-copy, .cta-form-col{ grid-column:1 / -1; }
+
+  .footer-grid{ grid-template-columns:1fr; }
+  .footer-brand, .footer-cols{ grid-column:1 / -1; }
+}
+
+@media (max-width:720px){
+  .steps{ grid-template-columns:1fr; gap:32px; }
+  .step:nth-child(2), .step:nth-child(3){ margin-top:0; }
+
+  .bento{ grid-template-columns:1fr; }
+  .cell{ grid-column:1 / -1 !important; grid-row:auto !important; }
+  \n  \n  .cell--photo{ min-height:320px; }
+
+  .stats{ grid-template-columns:1fr; }
+  .footer-cols{ grid-template-columns:1fr 1fr; }
+  .strip-list{ font-size:13.5px; }
+}
+
+@media (max-width:420px){
+  .footer-cols{ grid-template-columns:1fr; }
+  .row{ grid-template-columns:30px 1fr auto; }
+  .row-time{ display:none; }
+}
+
+/* ==========================================================================
+   19. REDUCED MOTION
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce){
+  html{ scroll-behavior:auto; }
+  *,*::before,*::after{
+    animation-duration:.001ms !important;
+    animation-iteration-count:1 !important;
+    transition-duration:.001ms !important;
+  }
+  .btn:hover, .cell--photo:hover img{ transform:none; }
+}
+</style>
+</head>
+
+<body id="top">
+
+<a class="skip-link" href="#main">Skip to content</a>
+
+<!-- ============================ NAV ============================ -->
+<header class="nav" id="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="#top">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+             stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2 2 7l10 5 10-5-10-5Z"/>
+          <path d="M2 17l10 5 10-5"/>
+          <path d="M2 12l10 5 10-5"/>
+        </svg>
+      </span>
+      AcadHub
+    </a>
+
+    <nav aria-label="Primary">
+      <ul class="nav-links">
+        <li><a href="#product">Features</a></li>
+        <li><a href="#how">How it works</a></li>
+        <li><a href="#pricing">Pricing</a></li>
+        <li><a href="#faq">FAQ</a></li>
+      </ul>
+    </nav>
+
+    <div class="nav-actions">
+      <!-- Theme Toggle -->
+      <button class="theme-toggle" type="button" aria-label="Toggle dark mode">
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+        </svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button>
+
+      <a class="nav-signin" href="#start">Sign in</a>
+      <a class="btn btn--primary" href="#start">Start studying</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+  <!-- ============================ HERO ============================ -->
+  <section class="hero">
+    <div class="wrap hero-grid">
+
+      <div class="hero-copy">
+        <p class="eyebrow">AI-powered academic workspace</p>
+
+        <h1 class="display">
+          Stop re-reading. <em>Start recalling.</em>
+        </h1>
+
+        <p class="hero-sub">
+          AcadHub turns your notes into flashcards, quizzes, and summaries — then schedules
+          daily reviews so the material actually sticks. One workspace for your subject
+          library, study planner, and AI tutor. Built for students who are tired of
+          highlighting everything and remembering nothing.
+        </p>
+
+        <div class="hero-cta">
+          <a class="btn btn--primary" href="#start">
+            Create your first reviewer
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 12h14M13 6l6 6-6 6"/>
+            </svg>
+          </a>
+          <a class="btn btn--ghost" href="#how">See how it works</a>
+        </div>
+
+        <p class="hero-note">FREE TO START &nbsp;·&nbsp; NO CARD &nbsp;·&nbsp; WORKS OFFLINE</p>
+      </div>
+
+      <!-- Product mockup: the study queue -->
+      <div class="hero-art">
+        <div class="mock" aria-hidden="true">
+          <div class="mock-bar">
+            <span class="mock-live"><span class="dot"></span>Live</span>
+            <span class="mock-title">Study queue</span>
+            <span class="mock-date">
+              <span id="clockDate">Wed 12 Mar</span> · <time id="clock">08:52:14</time>
+            </span>
+          </div>
+
+          <div class="mock-rows">
+            <div class="row">
+              <span class="av" style="--av:#233DCC">PS</span>
+              <div class="row-main">
+                <strong>Psych 101 · Chapter 4</strong>
+                <span>Classical conditioning · 24 cards due</span>
+              </div>
+              <span class="pill pill--due">Due today</span>
+              <span class="row-time">12m</span>
+            </div>
+
+            <div class="row">
+              <span class="av" style="--av:#1A2D7A">BI</span>
+              <div class="row-main">
+                <strong>Biology · Cell division</strong>
+                <span>Mitosis vs meiosis · 18 cards</span>
+              </div>
+              <span class="pill pill--due">Due today</span>
+              <span class="row-time">9m</span>
+            </div>
+
+            <div class="row">
+              <span class="av" style="--av:#0E7490">MA</span>
+              <div class="row-main">
+                <strong>Math · Integrals</strong>
+                <span>Practice set · 10 questions</span>
+              </div>
+              <span class="pill pill--new">New</span>
+              <span class="row-time">15m</span>
+            </div>
+
+            <div class="row">
+              <span class="av" style="--av:#475569">HI</span>
+              <div class="row-main">
+                <strong>History · World War I</strong>
+                <span>Summary generated · review ready</span>
+              </div>
+              <span class="pill pill--done">Reviewed</span>
+              <span class="row-time">—</span>
+            </div>
+
+            <div class="row">
+              <span class="av" style="--av:#4B5A7A">CH</span>
+              <div class="row-main">
+                <strong>Chemistry · Stoichiometry</strong>
+                <span>Quiz · 10 questions</span>
+              </div>
+              <span class="pill pill--new">New</span>
+              <span class="row-time">8m</span>
+            </div>
+          </div>
+
+          <div class="mock-foot">
+            <span>62% of today's plan</span>
+            <span class="mock-bar-track"><i></i></span>
+          </div>
+
+          <span class="mock-chip">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 6 9 17l-5-5"/>
+            </svg>
+            AI reviewer generated
+          </span>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ============================ STRIP ============================ -->
+  <div class="strip">
+    <div class="wrap strip-inner">
+      <span class="strip-label">Built for</span>
+      <ul class="strip-list">
+        <li>Nursing</li>
+        <li>Engineering</li>
+        <li>Law</li>
+        <li>Psychology</li>
+        <li>Pre-med</li>
+        <li>Accountancy</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============================ BENTO ============================ -->
+  <section class="sec" id="product">
+    <div class="wrap">
+      <div class="sec-head">
+        <p class="eyebrow">What's inside</p>
+        <h2 class="display sec-title">Not another flashcard app. A full study loop.</h2>
+        <p class="sec-sub">
+          Capture → generate → review → track. AcadHub closes the loop so you spend less
+          time deciding what to study and more time actually doing it.
+        </p>
+      </div>
+
+      <div class="bento">
+
+        <!-- Photo card -->
+        <article class="cell cell--photo cell--a">
+          <img
+            src="https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=1200&q=80"
+            alt="Students studying together at a table with notebooks and laptops."
+            width="1200" height="800" loading="lazy">
+          <div class="cell-body">
+            <h3>Your notes, turned into a system.</h3>
+            <p>Paste a lecture, upload a PDF, or add a subject folder. AcadHub reads it and builds the review material — you just show up.</p>
+          </div>
+        </article>
+
+        <!-- AI generation -->
+        <article class="cell cell--b">
+          <div class="cell-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+            </svg>
+          </div>
+          <div class="cell-body">
+            <h3>AI reviewers that cite your notes</h3>
+            <p>Gemini and Grok generate flashcards, quizzes, and summaries — grounded in your own material, with a consistency score so you know what to trust.</p>
+          </div>
+        </article>
+
+        <!-- XP system -->
+        <article class="cell cell--c">
+          <div class="xp-bar" aria-hidden="true"><i></i></div>
+          <div class="xp-labels" aria-hidden="true">
+            <span>0 XP</span>
+            <span>Lv 2 · 100 XP</span>
+          </div>
+          <div class="cell-body">
+            <h3>XP that rewards showing up</h3>
+            <p>Clear your daily queue, keep your streak, and level up. The scoreboard is a nudge, not a gimmick — it resets the pressure, not your progress.</p>
+          </div>
+        </article>
+
+        <!-- Planner -->
+        <article class="cell cell--d">
+          <div class="cell-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="18" rx="2"/>
+              <path d="M16 2v4M8 2v4M3 10h18"/>
+            </svg>
+          </div>
+          <div class="cell-body">
+            <h3>A planner that schedules reviews for you</h3>
+            <p>No more guessing when to revisit a topic. AcadHub spaces your reviews and puts them on the calendar, with deadline alerts.</p>
+          </div>
+        </article>
+
+        <!-- Offline -->
+        <article class="cell cell--e">
+          <div class="cell-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 12.55a11 11 0 0 1 14.08 0"/>
+              <path d="M8.53 16.11a6 6 0 0 1 6.95 0"/>
+              <path d="M12 20h.01"/>
+              <path d="M2 2l20 20"/>
+            </svg>
+          </div>
+          <div class="cell-body">
+            <h3>Works when the wifi doesn't</h3>
+            <p>Your library, notes, and queued reviews are available offline. Sync happens quietly when you reconnect.</p>
+          </div>
+        </article>
+
+        <!-- Integrations -->
+        <article class="cell cell--f">
+          <div class="cell-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/>
+              <path d="M14 2v6h6M8 13h8M8 17h5"/>
+            </svg>
+          </div>
+          <ul class="chips" aria-hidden="true">
+            <li>PDF</li><li>DOCX</li><li>Notes</li><li>CSV</li>
+          </ul>
+          <div class="cell-body">
+            <h3>Bring your own material</h3>
+            <p>Upload documents, convert files locally in your browser, and keep everything searchable in your subject library.</p>
+          </div>
+        </article>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ STEPS ============================ -->
+  <section class="sec" id="how">
+    <div class="wrap">
+      <div class="sec-head">
+        <p class="eyebrow">The loop</p>
+        <h2 class="display sec-title">Three steps. Then it runs itself.</h2>
+        <p class="sec-sub">
+          You don't need a productivity system. You need a place to put your notes and a
+          reason to come back tomorrow.
+        </p>
+      </div>
+
+      <div class="steps">
+        <article class="step">
+          <span class="step-num">01</span>
+          <h3>Drop in your notes</h3>
+          <p>Paste text, upload a PDF or DOCX, or create a note inside AcadHub. Everything stays in your subject library and is searchable locally.</p>
+        </article>
+
+        <article class="step">
+          <span class="step-num">02</span>
+          <h3>Generate a reviewer</h3>
+          <p>Pick flashcards, a quiz, or a summary. AcadHub builds it from your material and schedules the first review — with a source-grounding score attached.</p>
+        </article>
+
+        <article class="step">
+          <span class="step-num">03</span>
+          <h3>Show up and clear the queue</h3>
+          <p>Five minutes a day. The queue tells you exactly what's due, the XP bar tracks your streak, and the planner handles the spacing.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ DARK BAND ============================ -->
+  <section class="band">
+    <div class="wrap band-grid">
+      <div class="band-lead">
+        <p class="eyebrow eyebrow--light">Built for real semesters</p>
+        <h2 class="display">Not a demo. A tool for prelims week.</h2>
+        <p>AcadHub was built by a student who needed it — and kept using it after the final exam.</p>
+      </div>
+
+      <ul class="stats">
+        <li class="stat">
+          <span class="stat-num">10<span aria-hidden="true">s</span></span>
+          <span class="stat-label">Of notes is enough to generate a full reviewer.</span>
+        </li>
+        <li class="stat">
+          <span class="stat-num">3</span>
+          <span class="stat-label">Formats generated from one note: flashcards, quiz, summary.</span>
+        </li>
+        <li class="stat">
+          <span class="stat-num">0</span>
+          <span class="stat-label">Setup required. No tutorials, no onboarding call.</span>
+        </li>
+        <li class="stat">
+          <span class="stat-num">24/7</span>
+          <span class="stat-label">Your library and queued reviews work offline.</span>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ============================ QUOTE ============================ -->
+  <section class="quote-sec">
+    <div class="wrap">
+      <figure class="quote">
+        <blockquote>
+          &ldquo;I used to spend the first hour of every study session deciding what to study.
+          Now I open the queue, clear it, and close the laptop. <em>AcadHub made the decision
+          for me.</em>&rdquo;
+        </blockquote>
+        <figcaption>
+          <img
+            src="https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=crop&w=120&q=80"
+            alt="" width="120" height="120" loading="lazy">
+          <div>
+            <strong>Gabriel Agsamosam</strong>
+            <span>Builder of AcadHub · used it for his own finals</span>
+          </div>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ============================ PRICING ============================ -->
+  <section class="sec" id="pricing">
+    <div class="wrap pricing-grid">
+
+      <div class="pricing-intro">
+        <p class="eyebrow">Pricing</p>
+        <h2 class="display">Pay for generations, not seats.</h2>
+        <p>
+          One credit = one complete generation (reviewer, test, or summary). Buy a pack when
+          you need it. No subscription, no auto-renew trap.
+        </p>
+
+        <ul class="mini-list">
+          <li>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 6 9 17l-5-5"/>
+            </svg>
+            Free tier: generate and review without paying.
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 6 9 17l-5-5"/>
+            </svg>
+            Credits never expire.
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 6 9 17l-5-5"/>
+            </svg>
+            All plans include offline access and the study planner.
+          </li>
+        </ul>
+      </div>
+
+      <div class="plans">
+
+        <article class="plan">
+          <div class="plan-head">
+            <h3>Reviewer Pack</h3>
+            <p class="plan-price"><span class="amount">₱49</span>30 credits</p>
+          </div>
+          <p class="plan-desc">For a single prelim exam. One generation per subject, roughly.</p>
+          <ul class="plan-feats">
+            <li>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 6 9 17l-5-5"/>
+              </svg>
+              30 complete AI generations
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 6 9 17l-5-5"/>
+              </svg>
+              Flashcards, quizzes, and summaries
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 6 9 17l-5-5"/>
+              </svg>
+              Full subject library and offline access
+            </li>
+          </ul>
+          <a class="btn btn--primary" href="#start">Get 30 credits</a>
+        </article>
+
+        <article class="plan">
+          <div class="plan-head">
+            <h3>Midterm Bundle</h3>
+            <p class="plan-price"><span class="amount">₱99</span>75 credits</p>
+          </div>
+          <p class="plan-desc">For midterms across five or six subjects. The most common pick.</p>
+          <ul class="plan-feats">
+            <li>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 6 9 17l-5-5"/>
+              </svg>
+              75 complete AI generations
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 6 9 17l-5-5"/>
+              </svg>
+              Everything in Reviewer Pack
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 6 9 17l-5-5"/>
+              </svg>
+              Priority AI fallback (Gemini → Grok)
+            </li>
+          </ul>
+          <a class="btn btn--accent" href="#start">Get 75 credits</a>
+        </article>
+
+        <article class="plan">
+          <div class="plan-head">
+            <h3>Finals Bundle</h3>
+            <p class="plan-price"><span class="amount">₱199</span>200 credits</p>
+          </div>
+          <p class="plan-desc">For the full semester push. Enough to cover every subject twice.</p>
+          <ul class="plan-feats">
+            <li>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 6 9 17l-5-5"/>
+              </svg>
+              200 complete AI generations
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 6 9 17l-5-5"/>
+              </svg>
+              Everything in Midterm Bundle
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 6 9 17l-5-5"/>
+              </svg>
+              Best value per credit
+            </li>
+          </ul>
+          <a class="btn btn--ghost" href="#start">Get 200 credits</a>
+        </article>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ FAQ ============================ -->
+  <section class="sec" id="faq">
+    <div class="wrap faq-grid">
+
+      <div class="faq-head">
+        <p class="eyebrow">Questions</p>
+        <h2 class="display">The things people actually ask.</h2>
+      </div>
+
+      <div class="faq-list">
+
+        <details class="faq-item" open>
+          <summary>What kind of notes can I paste in?</summary>
+          <p>
+            Text you type, a PDF, a DOCX file, or notes you've already saved in your subject
+            library. AcadHub reads the content and builds the reviewer from that source —
+            it won't invent material you didn't give it.
+          </p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Which AI model does it use?</summary>
+          <p>
+            Gemini is the primary model, with an automatic fallback to Grok if Gemini is
+            unavailable. The generation is grounded in your notes, and the output includes a
+            consistency score so you can see how closely it stuck to the source.
+          </p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Do I need to install an app?</summary>
+          <p>
+            No. AcadHub runs in the browser and is installable as a PWA if you want an icon
+            on your home screen. Your library and queued reviews work offline either way.
+          </p>
+        </details>
+
+        <details class="faq-item">
+          <summary>What happens to my notes and files?</summary>
+          <p>
+            Your subject library is stored locally on your device and indexed for search.
+            AI requests only send the matching excerpts needed to generate the reviewer. You
+            can export a backup at any time from settings.
+          </p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Can I use it for free?</summary>
+          <p>
+            Yes. The free tier lets you create notes and generate reviewers without buying
+            credits. Credit packs are there when you need more generations, and they never
+            expire.
+          </p>
+        </details>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ FINAL CTA ============================ -->
+  <section class="cta" id="start">
+    <div class="wrap cta-grid">
+
+      <div class="cta-copy">
+        <p class="eyebrow eyebrow--light">Start now</p>
+        <h2 class="display">Your next exam is closer than you think.</h2>
+        <p>Paste one set of notes. Generate one reviewer. See if the loop works for you.</p>
+      </div>
+
+      <div class="cta-form-col">
+        <form class="cta-form" id="startForm" novalidate>
+          <label class="visually-hidden" for="email">Email address</label>
+          <input id="email" name="email" type="email" inputmode="email"
+                 placeholder="you@university.edu" autocomplete="email" required>
+          <button class="btn btn--accent" type="submit">Create my workspace</button>
+        </form>
+        <p class="cta-note" id="formNote" role="status" aria-live="polite"></p>
+      </div>
+
+    </div>
+  </section>
+
+</main>
+
+<!-- ============================ FOOTER ============================ -->
+<footer class="footer">
+  <div class="wrap">
+    <div class="footer-grid">
+
+      <div class="footer-brand">
+        <a class="brand" href="#top">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2 2 7l10 5 10-5-10-5Z"/>
+              <path d="M2 17l10 5 10-5"/>
+              <path d="M2 12l10 5 10-5"/>
+            </svg>
+          </span>
+          AcadHub
+        </a>
+        <p>An AI-powered academic workspace for students who'd rather recall than re-read.</p>
+      </div>
+
+      <nav class="footer-cols" aria-label="Footer">
+        <div>
+          <h4>Product</h4>
+          <ul>
+            <li><a href="#product">AI reviewers</a></li>
+            <li><a href="#product">Study planner</a></li>
+            <li><a href="#product">Subject library</a></li>
+            <li><a href="#pricing">Pricing</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4>Project</h4>
+          <ul>
+            <li><a href="https://github.com/erosgbcs/AcadHub" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+            <li><a href="https://acad-hub-rho.vercel.app/" target="_blank" rel="noopener noreferrer">Live app</a></li>
+            <li><a href="#how">How it works</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4>Legal</h4>
+          <ul>
+            <li><a href="#faq">Privacy</a></li>
+            <li><a href="#faq">Terms</a></li>
+            <li><a href="#faq">Data processing</a></li>
+          </ul>
+        </div>
+      </nav>
+
+    </div>
+
+    <div class="footer-fine">
+      <span>© 2026 AcadHub</span>
+      <span>Built by a student. Used by students.</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+/* ==========================================================================
+   JS — three purposeful behaviours, no scroll theatrics.
+   ========================================================================== */
+
+/* 1. Nav hairline appears after scroll. */
+(function () {
+  var nav = document.getElementById('nav');
+  function update() {
+    nav.classList.toggle('is-stuck', window.scrollY > 8);
+  }
+  update();
+  window.addEventListener('scroll', update, { passive: true });
+})();
+
+/* 2. Live clock in the mockup — reinforces "live" without being decorative. */
+(function () {
+  var clockEl = document.getElementById('clock');
+  var dateEl  = document.getElementById('clockDate');
+  if (!clockEl || !dateEl) return;
+
+  var pad = function (n) { return String(n).padStart(2, '0'); };
+
+  function tick() {
+    var now = new Date();
+    clockEl.textContent =
+      pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
+    clockEl.setAttribute('datetime', now.toISOString());
+    dateEl.textContent = now.toLocaleDateString('en-GB', {
+      weekday: 'short', day: 'numeric', month: 'short'
+    });
+  }
+
+  tick();
+  setInterval(tick, 1000);
+})();
+
+/* 3. Signup form — validates and confirms inline. */
+(function () {
+  var form = document.getElementById('startForm');
+  var note = document.getElementById('formNote');
+  if (!form || !note) return;
+
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+
+    var value = form.email.value.trim();
+
+    if (!value || value.indexOf('@') === -1) {
+      note.textContent = 'That email looks off — mind checking it?';
+      form.email.focus();
+      return;
+    }
+
+    note.textContent = 'Nice. We sent a setup link to ' + value + '.' ;
+    form.reset();
+  });
+})();
+
+/* 4. Theme Toggle Logic */
+(function () {
+  var toggleBtn = document.querySelector('.theme-toggle');
+  var metaThemeColor = document.querySelector('meta[name="theme-color"]');
+  
+  function setTheme(theme) {
+    if (theme === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark');
+      if (metaThemeColor) metaThemeColor.setAttribute('content', '#0B1121');
+      if (toggleBtn) toggleBtn.setAttribute('aria-label', 'Switch to light mode');
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+      if (metaThemeColor) metaThemeColor.setAttribute('content', '#F2F5FB');
+      if (toggleBtn) toggleBtn.setAttribute('aria-label', 'Switch to dark mode');
+    }
+    localStorage.setItem('theme', theme);
+  }
+
+  if (toggleBtn) {
+    toggleBtn.addEventListener('click', function () {
+      var isDark = document.documentElement.hasAttribute('data-theme');
+      setTheme(isDark ? 'light' : 'dark');
+    });
+  }
+})();
+</script>
+
+</body>
+</html>
