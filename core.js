@@ -1177,10 +1177,12 @@ function handleDrop(event, mode) {
   if (files && files.length) handleFilesAdded(mode, files);
 }
 
-// ---- Input change handlers (called from HTML onchange) ----
-function updateFileName(input) {
-  handleFilesAdded('reviewer', input.files);
-  input.value = ''; // reset so the same file can be re-picked after removal
+function updateFileName(fileInput, pane = 'reviewer') {
+  // Hand off the file to the global fileStore so the backend can extract it
+  handleFilesAdded(pane, fileInput.files);
+  
+  // Reset input so the same file can be selected again
+  fileInput.value = '';
 }
 
 function updateTestFileName(input) {
@@ -1316,6 +1318,7 @@ function initReviewerRedesign() {
 window.addEventListener('DOMContentLoaded', initReviewerRedesign);
 
 // AI REVIEWER - MAIN GENERATION FUNCTION
+// AI REVIEWER - MAIN GENERATION FUNCTION
 async function handleGenerate() {
   const notes = document.getElementById('studyNotes').value.trim();
   const hasFile = fileStore.reviewer.length > 0;
@@ -1325,9 +1328,12 @@ async function handleGenerate() {
     return;
   }
 
-  // Gate AI generation behind sign-in (costs real credits).
-  // requireAuth runs the callback immediately when already signed in,
-  // or stores it as pendingAuthAction and opens the auth modal otherwise.
+  // ✅ NEW: Prevent tiny inputs from failing on the backend
+  if (notes.length < 50 && !hasFile) {
+    showNotification('Please provide at least a paragraph (50+ characters) of notes.', 'warning');
+    return;
+  }
+
   requireAuth('Sign in to generate your reviewer. It\'s free and takes 10 seconds.', () => {
     openGenerateMetaSheet();
   });
