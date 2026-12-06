@@ -695,8 +695,8 @@ function quickSummarize() {
   // Save current notes state for later
   lastQuickSummary = content;
   
-  // Call API for quick summary
-  apiCall(API_ENDPOINTS.quickSummary, {
+  // Call API for quick summary using existing /api/summary endpoint
+  apiCall(API_ENDPOINTS.summary, {
     json: { content }
   }).then(result => {
     // Show preview
@@ -708,7 +708,17 @@ function quickSummarize() {
     }
   }).catch(err => {
     console.error('Quick summarize error:', err);
-    showNotification('Failed to generate summary.', 'error');
+    
+    // Provide helpful error messages
+    if (err.message && err.message.includes('offline')) {
+      showNotification('You are offline. AI features need internet connection.', 'warning');
+    } else if (err.message && err.message.includes('credits')) {
+      showNotification('Out of credits. Please buy more to generate summaries.', 'warning');
+    } else if (err.message && err.message.includes('402')) {
+      showNotification('Out of AI credits. Please contact admin to top up.', 'warning');
+    } else {
+      showNotification('Failed to generate summary. Please try again.', 'error');
+    }
   }).finally(() => {
     if (el.quickSummarizeBtn) {
       el.quickSummarizeBtn.disabled = false;
