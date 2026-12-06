@@ -451,7 +451,7 @@ async function handleGenerate() {
   
   try {
     // Call the API to generate reviewer
-    const result = await apiCall(API_ENDPOINTS.generate, {
+    const result = await apiCall(API_ENDPOINTS.generateAI, {
       json: { content, config }
     });
     
