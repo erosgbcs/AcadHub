@@ -450,10 +450,21 @@ async function handleGenerate() {
   if (el.previewSummaryBox) el.previewSummaryBox.classList.add('hidden');
   
   try {
+    // Build FormData matching the backend contract (notes / quiz_types / num_flashcards)
+    const formData = new FormData();
+    formData.append('notes', content);
+    const quizTypes = {
+      truefalse: config.useTrueFalse ? (config.numTrueFalse || 0) : 0,
+      identification: config.useIdentification ? (config.numIdentification || 0) : 0,
+      enumeration: config.useEnumeration ? (config.numEnumeration || 0) : 0,
+      multiplechoice: config.useMultipleChoice ? (config.numMultipleChoice || 0) : 0,
+    };
+    formData.append('quiz_types', JSON.stringify(quizTypes));
+    formData.append('num_flashcards', String(config.numFlashcards || 10));
+
     // Call the API to generate reviewer
-    const result = await apiCall(API_ENDPOINTS.generateAI, {
-      json: { content, config }
-    });
+    const result = await apiCall(API_ENDPOINTS.generateAI, { formData });
+
     
     currentGeneratedData = result;
     
