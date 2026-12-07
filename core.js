@@ -531,17 +531,37 @@ async function apiCall(endpoint, options = {}) {
   config.body = JSON.stringify(options.json);
 }
 
-if (options.signal) config.signal = options.signal;
+  // Abort after a generous timeout so a hung AI provider never freezes the UI
+  const timeoutMs = options.timeoutMs ?? 120000;
+  const timeoutController = new AbortController();
+  const timeoutId = setTimeout(() => timeoutController.abort(), timeoutMs);
 
-try {
-  const response = await fetch(url, config);    
+  // Combine caller-provided signal with our timeout signal
+  const combinedSignal = options.signal
+    ? (() => {
+        const ac = new AbortController();
+        const unregister = () => ac.abort();
+        options.signal.addEventListener('abort', unregister, { once: true });
+        timeoutController.signal.addEventListener('abort', unregister, { once: true });
+        return ac.signal;
+      })()
+    : timeoutController.signal;
+
+  config.signal = combinedSignal;
+
+  try {
+    const response = await fetch(url, config);
+    clearTimeout(timeoutId);
     if (!response.ok) {
       const errorData = await response.json().catch(() => null);
       throw new Error(errorData?.detail || `API error: ${response.status}`);
     }
-    
     return await response.json();
   } catch (err) {
+    clearTimeout(timeoutId);
+    if (err.name === 'AbortError') {
+      throw new Error(`Request timed out after ${timeoutMs / 1000}s. The AI provider may be slow or unreachable.`);
+    }
     console.error(`API call failed (${endpoint}):`, err);
     throw err;
   }
