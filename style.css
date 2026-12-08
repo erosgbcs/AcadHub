@@ -5341,3 +5341,33 @@ html:not(.light) #settingsParticlesDot {
     font-weight: 700;
   }
 }
+
+/* Readability and mobile layout fixes (Dec 2026) */
+.chat-bubble { display:flex; align-items:flex-start; gap:.65rem; width:100%; min-width:0; margin:.65rem 0; }
+.chat-bubble-content { min-width:0; max-width:min(88%, 46rem); overflow-wrap:anywhere; word-break:normal; white-space:pre-wrap; line-height:1.7; font-size:.9rem; }
+.chat-ai .chat-bubble-content { color:var(--text-body, #f3f4f6); }
+.chat-user .chat-bubble-content { margin-left:auto; }
+.chat-thinking-inline { display:inline-flex; align-items:center; gap:.55rem; white-space:nowrap; }
+.chat-thinking-label { font-weight:600; }
+.chat-thinking-inline .chat-thinking-dots { display:inline-flex; align-items:center; gap:4px; }
+.chat-thinking-inline .chat-thinking-dots i { display:block; width:5px; height:5px; border-radius:50%; background:var(--accent2, #a78bfa); animation:chat-dot 1s ease-in-out infinite; }
+.chat-thinking-inline .chat-thinking-dots i:nth-child(2) { animation-delay:.15s; }
+.chat-thinking-inline .chat-thinking-dots i:nth-child(3) { animation-delay:.3s; }
+.chat-composer, .chat-composer-inner { min-width:0; width:100%; box-sizing:border-box; }
+.chat-composer-inner { display:flex; align-items:flex-end; flex-wrap:nowrap; gap:.65rem; }
+.chat-composer textarea { min-width:0; width:0; flex:1 1 0%; box-sizing:border-box; overflow-y:auto; }
+.chat-composer .chat-send-button { position:relative; inset:auto; display:grid; flex:0 0 2.65rem; width:2.65rem; min-width:2.65rem; height:2.65rem; padding:0; margin:0 0 .1rem; box-sizing:border-box; white-space:nowrap; }
+.chat-composer-footer { flex-wrap:wrap; line-height:1.5; }
+#summaryList li, #quizContainer > div { overflow-wrap:anywhere; word-break:normal; line-height:1.65; }
+#quizContainer > div { padding:1rem; border:1px solid var(--border-card); border-radius:1rem; background:var(--bg-card, rgba(255,255,255,.04)); }
+#quizContainer .quiz-option { white-space:normal; overflow-wrap:anywhere; line-height:1.5; }
+#quizContainer p { white-space:pre-wrap; }
+@media (max-width:600px) {
+  .chat-bubble-content { max-width:calc(100% - 2.8rem); padding:.75rem .85rem; font-size:.86rem; }
+  .chat-composer { padding:.6rem .65rem .5rem; }
+  .chat-composer-footer { font-size:.57rem; }
+  #quizContainer > div { padding:.85rem; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .chat-thinking-inline .chat-thinking-dots i { animation:none; opacity:.75; }
+}
