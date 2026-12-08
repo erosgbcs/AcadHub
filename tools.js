@@ -1133,7 +1133,12 @@ async function runLibraryChat(question) {
   libraryChatBusy = true;
   if (submitButton) {
     submitButton.disabled = true;
-    submitButton.innerHTML = '<i class="fa-solid fa-spinner animate-spin mr-2"></i>Thinking...';
+    submitButton.classList.add('is-thinking');
+    submitButton.setAttribute('aria-label', 'Assistant is thinking');
+    submitButton.setAttribute('title', 'Assistant is thinking');
+    // Keep the send control icon-only: the button has a fixed square width on
+    // mobile, so rendering the word "Thinking..." inside it causes overflow.
+    submitButton.innerHTML = '<span class="chat-button-spinner" aria-hidden="true"></span>';
   }
   if (clearButton) clearButton.disabled = true;
   appendLibraryChatMessage('user', question);
@@ -1160,8 +1165,10 @@ async function runLibraryChat(question) {
     libraryChatBusy = false;
     if (submitButton) {
       submitButton.disabled = false;
-      submitButton.innerHTML = '<i class="fa-solid fa-arrow-up"></i>';
+      submitButton.classList.remove('is-thinking');
+      submitButton.innerHTML = '<i class="fa-solid fa-arrow-up" aria-hidden="true"></i>';
       submitButton.setAttribute('aria-label', 'Send message');
+      submitButton.setAttribute('title', 'Send message');
     }
     if (clearButton) clearButton.disabled = false;
     input?.focus();
