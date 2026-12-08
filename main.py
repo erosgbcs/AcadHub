@@ -1,4 +1,4 @@
-"""AcadHub backend — Gemini primary, Grok fallback. Keys from env vars.
+"""AcadHub backend — Gemini primary, Groq fallback. Keys from env vars.
 
 Adds Firebase Admin usage tracking + per-user daily limits.
 """
@@ -569,6 +569,48 @@ NOTES:
 """
 
 
+GEMINI_TIMEOUT = 25   # keep short so Groq still has time inside the serverless limit
+GROQ_TIMEOUT = 30
+GROQ_MAX_CHARS = 12000  # Groq free-tier token-per-minute limits reject large prompts
+
+
+def ensure_usable(result: dict) -> dict:
+    """Treat an empty/garbage 'successful' AI response as a failure so fallback kicks in."""
+    if not result.get("flashcards") and not result.get("quiz"):
+        raise HTTPException(502, "AI returned no flashcards or quiz questions.")
+    return result
+
+
+def _groq_post(payload: dict, timeout: int) -> dict:
+    """Blocking Groq call. Retries once without response_format if JSON mode is rejected."""
+    def send(p: dict) -> dict:
+        req = urllib.request.Request(
+            GROQ_URL,
+            data=json.dumps(p).encode("utf-8"),
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {GROQ_API_KEY}",
+                "User-Agent": "AcadHub/2.1 (python-urllib)",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read().decode("utf-8"))
+    try:
+        return send(payload)
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="ignore")
+        if exc.code == 400 and "response_format" in payload:
+            retry = {k: v for k, v in payload.items() if k != "response_format"}
+            try:
+                return send(retry)
+            except urllib.error.HTTPError as exc2:
+                detail = exc2.read().decode("utf-8", errors="ignore")
+        raise HTTPException(502, f"Groq failed: {detail[:300]}") from exc
+    except (urllib.error.URLError, TimeoutError) as exc:
+        raise HTTPException(502, "Groq unreachable.") from exc
+
+
 async def generate_with_gemini(text: str, quiz_types: dict, flashcard_count: int) -> dict:
     if not GEMINI_API_KEY:
         raise HTTPException(500, "GEMINI_API_KEY not configured.")
@@ -584,7 +626,7 @@ async def generate_with_gemini(text: str, quiz_types: dict, flashcard_count: int
     )
     def call():
         try:
-            with urllib.request.urlopen(req, timeout=45) as r:
+            with urllib.request.urlopen(req, timeout=GEMINI_TIMEOUT) as r:
                 return json.loads(r.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="ignore")
@@ -603,7 +645,7 @@ async def generate_with_gemini(text: str, quiz_types: dict, flashcard_count: int
         print(f"[quality] scoring failed: {exc}")
         result["quality"] = {"score": 0, "basis": "unavailable"}
     result["_provider"] = "gemini"
-    return result
+    return ensure_usable(result)
 
 
 async def generate_summary_with_gemini(text: str) -> list[str]:
@@ -621,7 +663,7 @@ async def generate_summary_with_gemini(text: str) -> list[str]:
     )
     def call():
         try:
-            with urllib.request.urlopen(req, timeout=30) as r:
+            with urllib.request.urlopen(req, timeout=GEMINI_TIMEOUT) as r:
                 return json.loads(r.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="ignore")
@@ -641,35 +683,16 @@ async def generate_summary_with_gemini(text: str) -> list[str]:
 async def generate_with_groq(text: str, quiz_types: dict, flashcard_count: int) -> dict:
     if not GROQ_API_KEY:
         raise HTTPException(500, "GROQ_API_KEY not configured.")
-    body = json.dumps({
+    payload = {
         "model": GROQ_MODEL,
         "messages": [
             {"role": "system", "content": "You return valid JSON only, no prose."},
-            {"role": "user", "content": build_ai_prompt(text, quiz_types, flashcard_count)},
+            {"role": "user", "content": build_ai_prompt(text[:GROQ_MAX_CHARS], quiz_types, flashcard_count)},
         ],
         "response_format": {"type": "json_object"},
         "temperature": 0.2,
-    }).encode("utf-8")
-    req = urllib.request.Request(
-        GROQ_URL,
-        data=body,
-        headers={
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {GROQ_API_KEY}",
-            "User-Agent": "AcadHub/2.1 (python-urllib)",
-        },
-        method="POST",
-    )
-    def call():
-        try:
-            with urllib.request.urlopen(req, timeout=45) as r:
-                return json.loads(r.read().decode("utf-8"))
-        except urllib.error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", errors="ignore")
-            raise HTTPException(502, f"Groq failed: {detail[:300]}") from exc
-        except (urllib.error.URLError, TimeoutError) as exc:
-            raise HTTPException(502, "Groq unreachable.") from exc
-    resp = await asyncio.to_thread(call)
+    }
+    resp = await asyncio.to_thread(_groq_post, payload, GROQ_TIMEOUT)
     try:
         gen = resp["choices"][0]["message"]["content"]
     except (KeyError, IndexError, TypeError) as exc:
@@ -681,41 +704,22 @@ async def generate_with_groq(text: str, quiz_types: dict, flashcard_count: int) 
         print(f"[quality] scoring failed: {exc}")
         result["quality"] = {"score": 0, "basis": "unavailable"}
     result["_provider"] = "groq"
-    return result
+    return ensure_usable(result)
 
 
 async def generate_summary_with_groq(text: str) -> list[str]:
     if not GROQ_API_KEY:
         raise HTTPException(500, "GROQ_API_KEY not configured.")
-    body = json.dumps({
+    payload = {
         "model": GROQ_MODEL,
         "messages": [
             {"role": "system", "content": "You return valid JSON only, no prose."},
-            {"role": "user", "content": build_summary_prompt(text)},
+            {"role": "user", "content": build_summary_prompt(text[:GROQ_MAX_CHARS])},
         ],
         "response_format": {"type": "json_object"},
         "temperature": 0.2,
-    }).encode("utf-8")
-    req = urllib.request.Request(
-        GROQ_URL,
-        data=body,
-        headers={
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {GROQ_API_KEY}",
-            "User-Agent": "AcadHub/2.1 (python-urllib)",
-        },
-        method="POST",
-    )
-    def call():
-        try:
-            with urllib.request.urlopen(req, timeout=30) as r:
-                return json.loads(r.read().decode("utf-8"))
-        except urllib.error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", errors="ignore")
-            raise HTTPException(502, f"Groq failed: {detail[:300]}") from exc
-        except (urllib.error.URLError, TimeoutError) as exc:
-            raise HTTPException(502, "Groq unreachable.") from exc
-    resp = await asyncio.to_thread(call)
+    }
+    resp = await asyncio.to_thread(_groq_post, payload, GROQ_TIMEOUT)
     try:
         gen = resp["choices"][0]["message"]["content"]
     except (KeyError, IndexError, TypeError) as exc:
@@ -738,8 +742,12 @@ async def generate_with_ai(text: str, quiz_types: dict, flashcard_count: int) ->
         try:
             return await generate_with_groq(text, quiz_types, flashcard_count)
         except Exception as exc:
-            errors.append(f"Groq: {getattr(exc, 'detail', repr(exc))}")
-    raise HTTPException(502, "All AI providers failed. " + " | ".join(errors) if errors else "No AI provider configured.")
+            detail = getattr(exc, "detail", repr(exc))
+            errors.append(f"Groq: {detail}")
+            print(f"[fallback] Groq failed → {detail}")
+    if not errors:
+        raise HTTPException(503, "No AI provider configured (set GEMINI_API_KEY and/or GROQ_API_KEY).")
+    raise HTTPException(502, "All AI providers failed. " + " | ".join(errors))
 
 
 async def generate_summary_ai(text: str) -> list[str]:
@@ -747,14 +755,17 @@ async def generate_summary_ai(text: str) -> list[str]:
     if GEMINI_API_KEY:
         try:
             return await generate_summary_with_gemini(text)
-        except HTTPException as exc:
-            errors.append(f"Gemini: {exc.detail}")
-            print(f"[fallback] Gemini summary failed → {exc.detail}")
+        except Exception as exc:
+            d = getattr(exc, "detail", repr(exc))
+            errors.append(f"Gemini: {d}")
+            print(f"[fallback] Gemini summary failed → {d}")
     if GROQ_API_KEY:
         try:
             return await generate_summary_with_groq(text)
-        except HTTPException as exc:
-            errors.append(f"Grok: {exc.detail}")
+        except Exception as exc:
+            d = getattr(exc, "detail", repr(exc))
+            errors.append(f"Groq: {d}")
+            print(f"[fallback] Groq summary failed → {d}")
     return split_sentences(text)[:8]
 
 
@@ -789,7 +800,7 @@ async def generate_chat_with_gemini(question: str, context: str) -> str:
 
     def call():
         try:
-            with urllib.request.urlopen(req, timeout=45) as response:
+            with urllib.request.urlopen(req, timeout=GEMINI_TIMEOUT) as response:
                 return json.loads(response.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="ignore")
@@ -832,7 +843,7 @@ async def generate_chat_with_groq(question: str, context: str) -> str:
 
     def call():
         try:
-            with urllib.request.urlopen(req, timeout=45) as response:
+            with urllib.request.urlopen(req, timeout=GROQ_TIMEOUT) as response:
                 return json.loads(response.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="ignore")
@@ -855,14 +866,17 @@ async def generate_chat_reply(question: str, context: str) -> tuple[str, str]:
     if GEMINI_API_KEY:
         try:
             return await generate_chat_with_gemini(question, context), "gemini"
-        except HTTPException as exc:
-            errors.append(f"Gemini: {exc.detail}")
-            print(f"[fallback] Gemini chat failed → {exc.detail}")
+        except Exception as exc:
+            d = getattr(exc, "detail", repr(exc))
+            errors.append(f"Gemini: {d}")
+            print(f"[fallback] Gemini chat failed → {d}")
     if GROQ_API_KEY:
         try:
             return await generate_chat_with_groq(question, context), "groq"
-        except HTTPException as exc:
-            errors.append(f"Groq: {exc.detail}")
+        except Exception as exc:
+            d = getattr(exc, "detail", repr(exc))
+            errors.append(f"Groq: {d}")
+            print(f"[fallback] Groq chat failed → {d}")
     raise HTTPException(
         502,
         "All AI providers failed. " + " | ".join(errors)
@@ -878,7 +892,7 @@ def health() -> dict:
     return {
         "status": "ok",
         "service": "acadhub-api",
-        "providers": {"gemini": bool(GEMINI_API_KEY), "grok": bool(GROQ_API_KEY)},
+        "providers": {"gemini": bool(GEMINI_API_KEY), "groq": bool(GROQ_API_KEY)},
         "usageTracking": _FB_READY,
         "defaultDailyLimit": DEFAULT_DAILY_LIMIT,
     }
