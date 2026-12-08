@@ -520,6 +520,23 @@ async def read_notes(notes: str | None, files: list[UploadFile] | None) -> str:
                 chunks.append("\n".join(p.text for p in doc.paragraphs))
             except Exception as exc:
                 raise HTTPException(400, f"Could not read DOCX: {f.filename}") from exc
+        elif fn.endswith(".pptx"):
+            try:
+                from pptx import Presentation
+                presentation = Presentation(io.BytesIO(raw))
+                slide_chunks = []
+                for slide_number, slide in enumerate(presentation.slides, start=1):
+                    slide_text = [shape.text.strip() for shape in slide.shapes if getattr(shape, "has_text_frame", False) and shape.text.strip()]
+                    if slide_text:
+                        slide_chunks.append(f"Slide {slide_number}:\n" + "\n".join(slide_text))
+                extracted = "\n\n".join(slide_chunks)
+                if not extracted.strip():
+                    raise HTTPException(400, f"No readable text found in PowerPoint: {f.filename}")
+                chunks.append(extracted)
+            except HTTPException:
+                raise
+            except Exception as exc:
+                raise HTTPException(400, f"Could not read PowerPoint: {f.filename}") from exc
         elif fn.endswith(".png"):
             chunks.append(await extract_image_text(raw, "image/png", f.filename))
         elif fn.endswith((".jpg", ".jpeg")):
