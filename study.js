@@ -436,7 +436,7 @@ function transformBackendResponse(backendData) {
   };
 
   (backendData.quiz || []).forEach(question => {
-    const questionText = String(question.question || 'Question');
+    const questionText = String(question.question || 'Question').replace(/<br\s*\/?\s*>/gi, '\n').replace(/<\/?p\s*>/gi, '').trim();
     switch (question.type) {
       case 'truefalse':
         quiz.trueFalse.push({
@@ -451,14 +451,16 @@ function transformBackendResponse(backendData) {
         });
         break;
       case 'multiplechoice':
+      case 'multiple-choice':
+      case 'mcq':
       case 'what':
       case 'who':
       case 'where':
       case 'when':
         quiz.multipleChoice.push({
           question: questionText,
-          options: question.options || [],
-          correct: (question.options || []).indexOf(question.answer)
+          options: Array.isArray(question.options) ? question.options : [],
+          correct: (question.options || []).findIndex(option => String(option).trim().toLowerCase() === String(question.answer || '').trim().toLowerCase())
         });
         break;
       case 'enumeration':
