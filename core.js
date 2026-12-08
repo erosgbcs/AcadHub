@@ -1069,7 +1069,7 @@ function toggleAccuracyInfo() {
 // ============================================================
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 const MAX_FILES = 10;
-const ALLOWED_EXTENSIONS = ['.pdf', '.docx', '.txt', '.md', '.rtf', '.html', '.htm', '.png', '.jpg', '.jpeg', '.webp'];
+const ALLOWED_EXTENSIONS = ['.pdf', '.docx', '.pptx', '.txt', '.md', '.rtf', '.html', '.htm', '.png', '.jpg', '.jpeg', '.webp'];
 
 const fileStore = {
   reviewer: [],
