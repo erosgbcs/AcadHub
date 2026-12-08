@@ -198,14 +198,83 @@ async function openPublicMaterial(materialId) {
     const snap = await db.collection('public_materials').doc(materialId).get();
     if (!snap.exists) { body.innerHTML = '<div class="community-empty">This material is no longer public.</div>'; return; }
     const item = snap.data();
-    const cards = item.data?.flashcards || [];
-    const questions = Object.values(item.data?.quiz || {}).flat().slice(0, 8);
-    body.innerHTML = `<div class="community-material-tag">PUBLIC REVIEWER</div><h2 class="text-xl font-bold mb-1">${communityEsc(item.title || 'Untitled reviewer')}</h2><p class="text-xs opacity-60 mb-4">${communityEsc(item.subject || 'General')} · By ${communityEsc(item.authorName || 'AcadHub student')}</p><h3 class="community-section-title">Flashcards (${cards.length})</h3>${cards.length ? cards.slice(0, 30).map((c,i)=>`<article class="public-flashcard"><p class="text-[10px] uppercase tracking-wider opacity-50 mb-1">Card ${i+1}</p><p class="font-semibold mb-2">${communityEsc(c.front || c.question || 'Question')}</p><p class="text-sm opacity-75">${communityEsc(c.back || c.answer || '')}</p></article>`).join('') : '<p class="text-sm opacity-60">No flashcards in this material.</p>'}<h3 class="community-section-title mt-5">Quiz questions (${questions.length}${(item.data?.quiz ? ' shown' : '')})</h3>${questions.map((q,i)=>`<p class="public-flashcard text-sm">${i+1}. ${communityEsc(q.question || q.prompt || q.text || q)}</p>`).join('')}`;
+    const cards = Array.isArray(item.data?.flashcards) ? item.data.flashcards : [];
+    const quiz = item.data?.quiz || {};
+    const questions = ['multipleChoice', 'trueFalse', 'identification', 'enumeration'].flatMap(type =>
+      (Array.isArray(quiz[type]) ? quiz[type] : []).map(q => ({ ...q, _type: type }))
+    );
+    window.publicMaterialSession = { cards, questions, cardIndex: 0, cardRevealed: false, questionIndex: 0, answers: {}, score: 0, finished: false };
+    body.innerHTML = `<div class="community-material-tag">PUBLIC ${communityEsc(item.type === 'deck' ? 'DECK' : 'REVIEWER')}</div><h2 class="text-xl font-bold mb-1">${communityEsc(item.title || 'Untitled reviewer')}</h2><p class="text-xs opacity-60 mb-4">${communityEsc(item.subject || 'General')} · By ${communityEsc(item.authorName || 'AcadHub student')}</p><div class="community-study-toolbar"><span>${cards.length} flashcards · ${questions.length} questions</span><button class="community-study-btn" onclick="startPublicMaterialStudy()"><i class="fa-solid fa-graduation-cap mr-1"></i>Start studying</button></div><div id="publicMaterialStudy" class="community-study-area"><h3 class="community-section-title">Study material preview</h3><p class="text-sm opacity-70">Start studying to flip flashcards, answer questions, and track your score.</p><div class="community-material-preview">${cards.length ? `${cards.length} flashcards ready` : 'No flashcards'} · ${questions.length ? `${questions.length} practice questions ready` : 'No quiz questions'}</div></div>`;
   } catch (err) {
     console.error('Public material load failed:', err);
     body.innerHTML = '<div class="community-empty">Could not load this reviewer.</div>';
   }
 }
+function startPublicMaterialStudy() {
+  const session = window.publicMaterialSession;
+  if (!session) return;
+  session.cardIndex = 0; session.cardRevealed = false; session.questionIndex = 0;
+  session.answers = {}; session.score = 0; session.finished = false;
+  renderPublicMaterialStudy();
+}
+
+function renderPublicMaterialStudy() {
+  const session = window.publicMaterialSession;
+  const host = document.getElementById('publicMaterialStudy');
+  if (!session || !host) return;
+  const cards = session.cards;
+  const questions = session.questions;
+  let html = '<div class="community-study-progress">';
+  if (cards.length) {
+    const card = cards[session.cardIndex];
+    html += `<div class="community-study-heading"><h3>Flashcards</h3><span>${session.cardIndex + 1} / ${cards.length}</span></div><button class="community-study-flip" onclick="flipPublicMaterialCard()"><span class="community-study-kicker">${session.cardRevealed ? 'ANSWER' : 'QUESTION · TAP TO REVEAL'}</span><strong>${communityEsc(session.cardRevealed ? (card.back || card.answer || 'No answer provided') : (card.front || card.question || 'Question'))}</strong></button><div class="community-study-actions"><button class="community-study-btn secondary" onclick="movePublicMaterialCard(-1)" ${session.cardIndex === 0 ? 'disabled' : ''}>Previous</button><button class="community-study-btn" onclick="${session.cardRevealed ? 'movePublicMaterialCard(1)' : 'flipPublicMaterialCard()'}">${session.cardRevealed ? (session.cardIndex === cards.length - 1 ? 'Finish cards' : 'Next card') : 'Reveal answer'}</button></div>`;
+  }
+  if (questions.length) {
+    if (session.questionIndex >= questions.length) {
+      html += `<div class="community-study-result"><div class="community-study-kicker">QUIZ COMPLETE</div><strong>${session.score} / ${questions.length}</strong><p>You answered ${session.score} correctly out of ${questions.length}.</p><button class="community-study-btn" onclick="startPublicMaterialStudy()">Study again</button></div>`;
+    } else {
+      const i = session.questionIndex, q = questions[i], chosen = session.answers[i];
+      html += `<div class="community-study-heading mt-5"><h3>Practice quiz</h3><span>${i + 1} / ${questions.length}</span></div><article class="public-flashcard"><p class="community-study-kicker">${communityEsc(q._type === 'multipleChoice' ? 'MULTIPLE CHOICE' : q._type === 'trueFalse' ? 'TRUE OR FALSE' : q._type.toUpperCase())}</p><p class="font-semibold mb-3">${communityEsc(q.question || q.prompt || q.text || 'Question')}</p>`;
+      let options = q.options || (q._type === 'trueFalse' ? ['True', 'False'] : []);
+      if (options.length) {
+        options.forEach((option, oi) => {
+          const correct = Number(q.correct) === oi || String(q.answer).toLowerCase() === String(option).toLowerCase();
+          const selected = chosen !== undefined && Number(chosen) === oi;
+          html += `<button class="community-study-option ${chosen !== undefined ? (correct ? 'correct' : selected ? 'incorrect' : '') : ''}" ${chosen !== undefined ? 'disabled' : ''} onclick="answerPublicMaterialQuestion(${oi})">${String.fromCharCode(65 + oi)}. ${communityEsc(option)}</button>`;
+        });
+      } else {
+        html += `<p class="text-sm opacity-70">Answer: ${communityEsc(q.answer || 'Not provided')}</p><button class="community-study-btn mt-3" onclick="nextPublicMaterialQuestion()">${i === questions.length - 1 ? 'See results' : 'Next question'}</button>`;
+      }
+      if (chosen !== undefined) html += `<p class="community-study-feedback">${(Number(q.correct) === Number(chosen) || String(q.answer).toLowerCase() === String(options[Number(chosen)]).toLowerCase()) ? 'Correct!' : `Correct answer: ${communityEsc(options[Number(q.correct)] ?? q.answer ?? 'Not provided')}`}</p><button class="community-study-btn mt-3" onclick="nextPublicMaterialQuestion()">${i === questions.length - 1 ? 'See results' : 'Next question'}</button>`;
+      html += '</article>';
+    }
+  }
+  if (!cards.length && !questions.length) html += '<p class="text-sm opacity-70">This material has no interactive flashcards or supported quiz questions.</p>';
+  host.innerHTML = html + '</div>';
+}
+
+function flipPublicMaterialCard() {
+  const s = window.publicMaterialSession; if (!s || !s.cards.length) return;
+  s.cardRevealed = !s.cardRevealed; renderPublicMaterialStudy();
+}
+function movePublicMaterialCard(direction) {
+  const s = window.publicMaterialSession; if (!s) return;
+  s.cardIndex = Math.max(0, Math.min(s.cards.length - 1, s.cardIndex + direction));
+  s.cardRevealed = false; renderPublicMaterialStudy();
+}
+function answerPublicMaterialQuestion(optionIndex) {
+  const s = window.publicMaterialSession; if (!s || s.answers[s.questionIndex] !== undefined) return;
+  const q = s.questions[s.questionIndex];
+  const options = q.options || (q._type === 'trueFalse' ? ['True', 'False'] : []);
+  const isCorrect = Number(q.correct) === optionIndex || String(q.answer).toLowerCase() === String(options[optionIndex]).toLowerCase();
+  s.answers[s.questionIndex] = optionIndex; if (isCorrect) s.score++;
+  renderPublicMaterialStudy();
+}
+function nextPublicMaterialQuestion() {
+  const s = window.publicMaterialSession; if (!s) return;
+  s.questionIndex++; renderPublicMaterialStudy();
+}
+
 function closePublicMaterial() { document.getElementById('publicMaterialModal')?.classList.add('hidden'); if (!document.querySelector('.community-profile-modal:not(.hidden), #profileManagementModal:not(.hidden)')) document.body.classList.remove('modal-open'); }
 
 async function setSavedVisibility(index, visibility) {
