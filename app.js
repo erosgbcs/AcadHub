@@ -3125,6 +3125,15 @@ async function submitLibraryChat(event) {
     updateChatMessage(loadingBubble, "Error connecting to AI. Please try again.");
   }
 }
+function normalizeChatDisplayText(value) {
+  return String(value ?? '')
+    .replace(/<br\s*\/?\s*>/gi, '\n')
+    .replace(/<\/p\s*>/gi, '\n\n')
+    .replace(/<p\s*>/gi, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 function appendChatMessage(role, text) {
   const container = document.getElementById('libraryChatMessages');
   if (!container) return;
@@ -3135,18 +3144,20 @@ function appendChatMessage(role, text) {
 
   const bubble = document.createElement('div');
   bubble.className = `chat-bubble ${role === 'user' ? 'chat-user' : 'chat-ai'}`;
-  
   const isThinking = text === 'Thinking...';
-  
-  bubble.innerHTML = `
-    <div class="chat-bubble-avatar">
-      <i class="fa-solid ${role === 'user' ? 'fa-user' : 'fa-robot'}"></i>
-    </div>
-    <div class="chat-bubble-content ${isThinking ? 'animate-pulse' : ''}">
-      ${escapeHtml(text)}
-    </div>
-  `;
-
+  const avatar = document.createElement('div');
+  avatar.className = 'chat-bubble-avatar';
+  avatar.innerHTML = `<i class="fa-solid ${role === 'user' ? 'fa-user' : 'fa-robot'}"></i>`;
+  const content = document.createElement('div');
+  content.className = `chat-bubble-content${isThinking ? ' chat-thinking-inline' : ''}`;
+  if (isThinking) {
+    content.innerHTML = '<span class="chat-thinking-label">Thinking</span><span class="chat-thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span>';
+    content.setAttribute('role', 'status');
+    content.setAttribute('aria-label', 'Assistant is thinking');
+  } else {
+    content.textContent = normalizeChatDisplayText(text);
+  }
+  bubble.append(avatar, content);
   container.appendChild(bubble);
   container.scrollTop = container.scrollHeight;
   return bubble;
@@ -3156,8 +3167,10 @@ function updateChatMessage(bubbleElement, newText) {
   if (!bubbleElement) return;
   const content = bubbleElement.querySelector('.chat-bubble-content');
   if (content) {
-    content.classList.remove('animate-pulse');
-    content.innerHTML = escapeHtml(newText);
+    content.classList.remove('animate-pulse', 'chat-thinking-inline');
+    content.removeAttribute('role');
+    content.removeAttribute('aria-label');
+    content.textContent = normalizeChatDisplayText(newText);
   }
   const container = document.getElementById('libraryChatMessages');
   if (container) container.scrollTop = container.scrollHeight;
