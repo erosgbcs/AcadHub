@@ -1888,7 +1888,17 @@ function renderSavedList() {
   if (sortSel) sortSel.value = savedSortMode;
 
   const allSaved = safeLocalStorageGet('acadhub_saved', []);
+  const reviewersCount = allSaved.filter(it => getSavedItemType(it) === 'reviewer').length;
+  const summariesCount = allSaved.length - reviewersCount;
+  const flashcardsCount = allSaved.reduce((sum, it) => sum + (it.data?.flashcards?.length || 0), 0);
+  const stat = (id, value) => { const node = document.getElementById(id); if (node) node.textContent = value; };
+  stat('savedLibraryTotal', `${allSaved.length} saved`);
+  stat('savedReviewerStat', reviewersCount);
+  stat('savedSummaryStat', summariesCount);
+  stat('savedCardsStat', flashcardsCount);
+  const searchTerm = (document.getElementById('savedSearchInput')?.value || '').trim().toLowerCase();
   let filtered = [...allSaved];
+  if (searchTerm) filtered = filtered.filter(it => [it.title, it.subject?.name, it.description].filter(Boolean).join(' ').toLowerCase().includes(searchTerm));
 
   // --- Type filter ---
   if (savedTypeFilter !== 'all') {
@@ -1925,7 +1935,7 @@ function renderSavedList() {
   container.innerHTML = '';
 
   if (allSaved.length === 0) {
-    if (emptyMsg) emptyMsg.style.display = 'block';
+    if (emptyMsg) emptyMsg.style.display = 'flex';
     if (filterEmpty) filterEmpty.classList.add('hidden');
     return;
   }
