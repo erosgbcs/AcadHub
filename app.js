@@ -266,9 +266,8 @@ db.collection('users').doc(user.uid).collection('notifications')
 const firestoreLibrary = await loadFromFirestore('library');
 
       // ---- Library (just replace with Firestore if available) ----
-      if (firestoreLibrary.length > 0) {
-        safeLocalStorageSet('acadhub_saved', firestoreLibrary);
-      }
+      // Firestore is authoritative while signed in, including an empty library.
+      safeLocalStorageSet('acadhub_saved', firestoreLibrary);
         migrateSavedFlashcardOrder();
 
    
@@ -372,40 +371,44 @@ async function deleteSavedItem(index) {
 
   const saved = safeLocalStorageGet('acadhub_saved', []);
   const item = saved[index];
-  saved.splice(index, 1);
-  safeLocalStorageSet('acadhub_saved', saved);
+  if (!item) return;
 
-  // ---- Prune SRS records whose cards are no longer referenced by any deck ----
-  const { orphaned } = pruneOrphanedSrs();
-
-  if (firebaseAvailable && auth && auth.currentUser && item?.id) {
+  // Delete remotely first so a failed cloud request never leaves local and
+  // Firestore libraries disagreeing.
+  if (firebaseAvailable && auth && auth.currentUser && item.id) {
     try {
       const uid = auth.currentUser.uid;
-      await db.collection('users').doc(uid)
-        .collection('library').doc(item.id).delete();
+      await db.collection('users').doc(uid).collection('library').doc(item.id).delete();
+      await db.collection('public_materials').doc(`${uid}_${item.id}`).delete().catch(err => {
+        if (err.code !== 'not-found') throw err;
+      });
+      const nextSaved = saved.filter(entry => entry.id !== item.id);
+      if (!safeLocalStorageSet('acadhub_saved', nextSaved)) {
+        throw new Error('Could not update the local library after cloud deletion.');
+      }
 
-      // Also remove the orphaned SRS docs from Firestore (best-effort)
+      const { orphaned } = pruneOrphanedSrs();
       if (orphaned.length) {
         const batch = db.batch();
-        orphaned.forEach(key => {
-          const ref = db.collection('users').doc(uid)
-            .collection('srs').doc(srsDocId(key));
-          batch.delete(ref);
-        });
-        await batch.commit().catch(err => {
-          console.warn('SRS cloud cleanup failed:', err);
-        });
+        orphaned.forEach(key => batch.delete(
+          db.collection('users').doc(uid).collection('srs').doc(srsDocId(key))
+        ));
+        await batch.commit().catch(err => console.warn('SRS cloud cleanup failed:', err));
       }
     } catch (err) {
-      console.error('Error deleting from Firebase:', err);
-      showNotification('Deleted locally, but cloud sync failed.', 'warning');
+      console.error('Error deleting saved item from Firebase:', err);
+      showNotification('Could not fully delete this item. Refresh and try again.', 'error');
+      return;
     }
+  } else {
+    saved.splice(index, 1);
+    safeLocalStorageSet('acadhub_saved', saved);
+    pruneOrphanedSrs();
   }
 
-  // ---- Refresh the UI ----
   renderSavedList();
-  renderHomeDashboard();       // ← was missing: refreshes ring, chips, mastery count
-  showNotification('Reviewer deleted.', 'info');
+  renderHomeDashboard();
+  showNotification('Reviewer deleted from your library.', 'success');
 }
 
 // Prune SRS entries whose keys no longer appear in ANY saved deck.
@@ -884,6 +887,24 @@ function actionViewItem() {
   loadSavedItem(index);          
 }
 
+async function actionShareSavedItem() {
+  if (actionSheetIndex === null) return;
+  const saved = safeLocalStorageGet('acadhub_saved', []);
+  const item = saved[actionSheetIndex];
+  if (!item?.data) {
+    showNotification('This saved item cannot be shared.', 'error');
+    return;
+  }
+  closeActionSheet();
+  currentResults = {
+    ...item.data,
+    title: item.title || 'Shared Reviewer',
+    author: item.author || null,
+    subject: item.subject || null
+  };
+  await openShareModal();
+}
+
 function actionViewItemNewWindow() {
   if (actionSheetIndex === null) return;
   const index = actionSheetIndex;
@@ -929,20 +950,29 @@ async function saveEditedName() {
   const saved = safeLocalStorageGet('acadhub_saved', []);
   const item = saved[actionSheetIndex];
   if (!item) return;
-
+  const previousTitle = item.title;
   item.title = newName;
-  safeLocalStorageSet('acadhub_saved', saved);
 
   if (firebaseAvailable && auth && auth.currentUser && item.id) {
     try {
       await db.collection('users').doc(auth.currentUser.uid)
-        .collection('library').doc(item.id).set({ title: newName }, { merge: true });
+        .collection('library').doc(item.id).set(item);
+      if (item.visibility === 'public') {
+        await db.collection('public_materials').doc(`${auth.currentUser.uid}_${item.id}`)
+          .set({ title: newName, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+      }
     } catch (err) {
+      item.title = previousTitle;
       console.error('Error updating name in Firebase:', err);
-      showNotification('Renamed locally, but cloud sync failed.', 'warning');
+      showNotification('Could not update your account. The title change was not saved.', 'error');
+      return;
     }
   }
-
+  if (!safeLocalStorageSet('acadhub_saved', saved)) {
+    item.title = previousTitle;
+    showNotification('Could not save the title locally.', 'error');
+    return;
+  }
   closeEditNameSheet();
   renderSavedList();
   showNotification('Name updated.', 'success');
@@ -990,27 +1020,46 @@ function closeSubjectSheetBackdrop(e) {
 
 async function saveSubjectDetails() {
   if (actionSheetIndex === null) return;
-
   const name = document.getElementById('subjectNameInput').value.trim();
   const color = document.getElementById('subjectColorSwatches').dataset.selected || SUBJECT_COLORS[0];
-
   const saved = safeLocalStorageGet('acadhub_saved', []);
   const item = saved[actionSheetIndex];
   if (!item) return;
-
+  const previousSubject = item.subject;
   item.subject = name ? { name, color } : null;
-  safeLocalStorageSet('acadhub_saved', saved);
 
   if (firebaseAvailable && auth && auth.currentUser && item.id) {
     try {
       await db.collection('users').doc(auth.currentUser.uid)
-        .collection('library').doc(item.id).set({ subject: item.subject }, { merge: true });
+        .collection('library').doc(item.id).set(item);
+      if (item.visibility === 'public') {
+        const userDoc = await db.collection('users').doc(auth.currentUser.uid).get();
+        const profile = userDoc.exists ? userDoc.data() : {};
+        await db.collection('public_materials').doc(`${auth.currentUser.uid}_${item.id}`).set({
+          id: `${auth.currentUser.uid}_${item.id}`,
+          ownerUid: auth.currentUser.uid,
+          sourceItemId: item.id,
+          title: item.title || 'Untitled reviewer',
+          subject: item.subject?.name || '',
+          type: 'reviewer',
+          authorName: communityName(profile),
+          data: item.data || {},
+          flashcardCount: item.data?.flashcards?.length || 0,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+      }
     } catch (err) {
+      item.subject = previousSubject;
       console.error('Error updating subject in Firebase:', err);
-      showNotification('Saved locally, but cloud sync failed.', 'warning');
+      showNotification('Could not update your account. The subject change was not saved.', 'error');
+      return;
     }
   }
-
+  if (!safeLocalStorageSet('acadhub_saved', saved)) {
+    item.subject = previousSubject;
+    showNotification('Could not save the subject locally.', 'error');
+    return;
+  }
   closeSubjectSheet();
   renderSavedList();
   showNotification('Subject updated.', 'success');
