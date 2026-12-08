@@ -810,7 +810,7 @@ const tabMap = {
   'library': 'tabLibrary',
   'converter': 'tabMore',
   'subjectLibrary': 'tabMore',
-  'test': 'tabTest',
+  'test': 'tabMore',
   'calendar': 'tabCalendar'
 };
 
