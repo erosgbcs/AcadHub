@@ -5371,3 +5371,39 @@ html:not(.light) #settingsParticlesDot {
 @media (prefers-reduced-motion:reduce) {
   .chat-thinking-inline .chat-thinking-dots i { animation:none; opacity:.75; }
 }
+
+
+/* Fixed-size AI chat submit button loading state.
+   Never place "Thinking..." text inside the square send button. */
+.chat-composer .chat-send-button {
+  position: relative;
+  box-sizing: border-box;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.chat-composer .chat-send-button.is-thinking {
+  cursor: wait;
+  opacity: 1;
+  pointer-events: none;
+}
+.chat-composer .chat-send-button .chat-button-spinner {
+  display: block;
+  width: 1.15rem;
+  height: 1.15rem;
+  box-sizing: border-box;
+  border: 2.5px solid rgba(255,255,255,.35);
+  border-top-color: #fff;
+  border-right-color: #fff;
+  border-radius: 50%;
+  animation: chat-button-spin .7s linear infinite;
+}
+@keyframes chat-button-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-composer .chat-send-button .chat-button-spinner {
+    animation: none;
+    border-color: rgba(255,255,255,.8);
+    border-top-color: transparent;
+  }
+}
