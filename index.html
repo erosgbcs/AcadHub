@@ -105,10 +105,16 @@
       <span id="headerCreditsCount">0</span>
     </div>
 
-    <button id="headerThemeToggle" onclick="toggleTheme()" class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/10 flex items-center justify-center hover:bg-white/20 transition btn-hover" title="Toggle light/dark theme" aria-label="Toggle theme">
+    <button type="button" id="headerThemeToggle" onclick="toggleTheme()"
+            class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/10 flex items-center justify-center hover:bg-white/20 transition btn-hover"
+            title="Switch theme" aria-label="Switch theme">
       <i id="headerThemeIcon" class="fa-solid fa-moon text-xs"></i>
     </button>
-
+    <button type="button" onclick="openMoreSettings()"
+            class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/10 flex items-center justify-center hover:bg-white/20 transition btn-hover"
+            title="Settings" aria-label="Open settings">
+      <i class="fa-solid fa-gear text-xs"></i>
+    </button>
     <button onclick="openAuthModal()" id="profileButton"
             class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/10 flex items-center justify-center hover:bg-white/20 transition btn-hover"
             title="Account">
@@ -358,7 +364,7 @@
   </div>
   
   <!-- Quick actions -->
-  <div class="grid grid-cols-3 gap-2">
+  <div class="grid grid-cols-2 gap-2">
     <button onclick="openNoteEditor(null)" class="glass-card py-3 text-center btn-hover">
       <i class="fa-solid fa-plus text-indigo-400"></i>
       <p class="text-[10px] mt-1">New Note</p>
@@ -643,7 +649,8 @@
     Powered by <strong>Gemini</strong> · auto-fallback to Grok
     <span id="usageHint" class="ml-2 font-semibold"></span>
     <button onclick="openCreditsModal()" class="ml-1 text-indigo-400 hover:text-indigo-300 font-bold underline transition">Buy Credits</button>
-  </p></div>
+  </p>
+</div>
 
 <!-- ===== SKELETON LOADER ===== -->
 <div id="skeletonContainer" class="hidden space-y-4 sm:space-y-6">
@@ -1682,7 +1689,7 @@
   </div>
 </div>  <!-- ===== AUTH MODAL ===== -->
   <div id="authModal" data-modal class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-    <div class="auth-dialog glass-card w-96 p-8 max-h-[90vh] overflow-y-auto relative">
+    <div class="glass-card w-96 p-8 max-h-[90vh] overflow-y-auto relative">
       <button onclick="closeAuthModal()" class="absolute top-3 right-3 text-xs opacity-50 hover:opacity-100 btn-hover">
         <i class="fa-solid fa-times"></i>
       </button>
@@ -1705,9 +1712,11 @@
         <input type="email" id="authEmail" placeholder="Email" required class="w-full py-3 px-4 bg-white/10 border border-white/10 rounded-xl text-sm" />
         <input type="password" id="authPassword" placeholder="Password" required class="w-full py-3 px-4 bg-white/10 border border-white/10 rounded-xl text-sm" />
         <div id="authNameFields" class="space-y-3 hidden">
-          <input type="text" id="authFirstName" placeholder="First Name" class="w-full py-3 px-4 bg-white/10 border border-white/10 rounded-xl text-sm" />
-          <input type="text" id="authLastName" placeholder="Last Name" autocomplete="family-name" class="w-full py-3 px-4 bg-white/10 border border-white/10 rounded-xl text-sm" />
-          <input type="text" id="authInstitution" placeholder="Institution / School" autocomplete="organization" class="w-full py-3 px-4 bg-white/10 border border-white/10 rounded-xl text-sm" />
+          <div class="grid grid-cols-2 gap-2">
+            <input type="text" id="authFirstName" placeholder="First name" autocomplete="given-name" class="w-full min-w-0 py-3 px-4 bg-white/10 border border-white/10 rounded-xl text-sm" />
+            <input type="text" id="authLastName" placeholder="Last name" autocomplete="family-name" class="w-full min-w-0 py-3 px-4 bg-white/10 border border-white/10 rounded-xl text-sm" />
+          </div>
+          <input type="text" id="authInstitution" placeholder="School / Institution" autocomplete="organization" class="w-full py-3 px-4 bg-white/10 border border-white/10 rounded-xl text-sm" />
           <input type="text" id="authCourse" placeholder="Course / Program" class="w-full py-3 px-4 bg-white/10 border border-white/10 rounded-xl text-sm" />
         </div>
         <div id="authError" class="hidden text-xs text-rose-400"></div>
@@ -1736,6 +1745,26 @@
     <!-- NEW: Scrollable Body -->
     <div class="p-6 overflow-y-auto flex-1">
       <div class="space-y-4">
+
+      <section class="pt-1 pb-4 border-b border-white/10">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h4 class="text-sm font-semibold">Profile management</h4>
+            <p class="text-[11px] opacity-60 mt-0.5">Keep your academic details up to date.</p>
+          </div>
+          <i class="fa-solid fa-user-pen text-indigo-400"></i>
+        </div>
+        <div class="space-y-2">
+          <div class="grid grid-cols-2 gap-2">
+            <input id="profileFirstName" type="text" placeholder="First name" autocomplete="given-name" class="w-full min-w-0 py-2.5 px-3 bg-white/10 border border-white/10 rounded-xl text-xs" />
+            <input id="profileLastName" type="text" placeholder="Last name" autocomplete="family-name" class="w-full min-w-0 py-2.5 px-3 bg-white/10 border border-white/10 rounded-xl text-xs" />
+          </div>
+          <input id="profileInstitution" type="text" placeholder="School / Institution" autocomplete="organization" class="w-full py-2.5 px-3 bg-white/10 border border-white/10 rounded-xl text-xs" />
+          <input id="profileCourse" type="text" placeholder="Course / Program" class="w-full py-2.5 px-3 bg-white/10 border border-white/10 rounded-xl text-xs" />
+          <button type="button" onclick="saveProfileDetails()" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold btn-hover">Save profile</button>
+          <p id="profileSaveStatus" class="text-[10px] opacity-60" aria-live="polite">Sign in to manage your profile.</p>
+        </div>
+      </section>
 
       <!-- Theme presets -->
       <div>
@@ -1798,24 +1827,6 @@
           aria-label="Sound effects volume"
         />
       </div>
-
-      <section class="settings-profile-section pt-4 border-t border-white/10">
-        <div class="flex items-start gap-3 mb-3">
-          <span class="settings-section-icon"><i class="fa-solid fa-user-pen"></i></span>
-          <div>
-            <h4 class="text-sm font-semibold">Profile management</h4>
-            <p class="text-[11px] opacity-60 mt-1">Keep your academic and account details up to date.</p>
-          </div>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <label class="text-xs">First name<input id="profileFirstName" type="text" placeholder="First name" class="mt-1" /></label>
-          <label class="text-xs">Last name<input id="profileLastName" type="text" placeholder="Last name" class="mt-1" /></label>
-          <label class="text-xs sm:col-span-2">Institution / School<input id="profileInstitution" type="text" placeholder="Your institution" class="mt-1" /></label>
-          <label class="text-xs sm:col-span-2">Course / Program<input id="profileCourse" type="text" placeholder="Your course or program" class="mt-1" /></label>
-        </div>
-        <button type="button" onclick="saveProfileDetails()" class="btn-primary w-full mt-3 text-sm">Save profile</button>
-        <p id="profileSaveStatus" class="text-[11px] opacity-60 mt-2" aria-live="polite"></p>
-      </section>
 
       <section class="settings-backup-section pt-4 border-t border-white/10">
         <div class="flex items-start gap-3">
@@ -1902,7 +1913,7 @@
   </div>
 </div>
 </div><!-- end settingsModal (was missing; trapped sheets inside it) -->
-<!-- ===== SAVED ITEM ACTION SHEET (now centered) ===== -->
+  <!-- ===== SAVED ITEM ACTION SHEET (now centered) ===== -->
   <div id="itemActionSheet" data-modal class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onclick="closeActionSheetBackdrop(event)">
     <div class="glass-card w-full max-w-md rounded-2xl p-5" onclick="event.stopPropagation()">
       <p id="actionSheetTitle" class="text-sm font-semibold mb-4 truncate"></p>
@@ -2106,9 +2117,9 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="sounds.js"></script>
   <script src="particles.js"></script>
-  <script src="core.js?v=5"></script>
-  <script src="study.js?v=4"></script>
-  <script src="app.js?v=5"></script>
+  <script src="core.js?v=6"></script>
+  <script src="study.js?v=5"></script>
+  <script src="app.js?v=6"></script>
   <script src="tools.js?v=6"></script>
   <script src="tour.js"></script>
 <!-- PDF Parsing -->

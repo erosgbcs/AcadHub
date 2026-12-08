@@ -5411,3 +5411,23 @@ html:not(.light) #settingsParticlesDot {
 html.light .saved-library-hero { background:linear-gradient(135deg,#f3e8ff,#fce7f3 58%,#fff);border-color:#e9d5ff; }
 html.light .saved-library-stats>div { background:rgba(255,255,255,.7);border-color:rgba(148,163,184,.2); }
 html.light .saved-list-grid .saved-card { background:#fff;border-color:rgba(148,163,184,.22); }
+
+/* AcadHub interaction polish */
+.note-card {
+  border-radius: 14px;
+  transition: transform .18s ease, border-color .18s ease, background-color .18s ease, box-shadow .18s ease;
+}
+.note-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(99, 102, 241, .42);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .12);
+}
+.note-card:focus-visible {
+  outline: 2px solid #818cf8;
+  outline-offset: 3px;
+}
+#authModal input:focus, #settingsModal input:not([type="checkbox"]):focus {
+  border-color: rgba(129, 140, 248, .75);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, .14);
+  outline: none;
+}
