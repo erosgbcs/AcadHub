@@ -921,13 +921,25 @@
   </div>  <!-- /#reviewerGeneratePane -->
 
   <!-- ===== PANE 2: SAVED (was the Library tab) ===== -->
-  <div id="reviewerSavedPane" class="hidden space-y-4">
-    <div class="glass-card">
-      <div class="flex items-center justify-between mb-3 gap-2 flex-wrap">
-        <h2 class="text-lg sm:text-xl font-bold">
-          <i class="fa-solid fa-bookmark mr-2"></i>Saved
-        </h2>
-        <select id="savedSortSelect" onchange="setSavedSort(this.value)">
+  <div id="reviewerSavedPane" class="hidden space-y-4 saved-library">
+    <section class="saved-library-hero">
+      <div class="saved-library-heading">
+        <div class="saved-library-title-wrap">
+          <span class="saved-library-icon"><i class="fa-solid fa-bookmark"></i></span>
+          <div><h2>My Library</h2><p>Your reviewers and study summaries, all in one place.</p></div>
+        </div>
+        <span class="saved-library-total" id="savedLibraryTotal">0 saved</span>
+      </div>
+      <div class="saved-library-stats">
+        <div><strong id="savedReviewerStat">0</strong><span>Reviewers</span></div>
+        <div><strong id="savedSummaryStat">0</strong><span>Summaries</span></div>
+        <div><strong id="savedCardsStat">0</strong><span>Flashcards</span></div>
+      </div>
+    </section>
+    <div class="glass-card saved-library-content">
+      <div class="saved-library-toolbar">
+        <div class="saved-library-section-title"><h3>Saved materials</h3><p>Find, organize, and continue studying.</p></div>
+        <select id="savedSortSelect" onchange="setSavedSort(this.value)" aria-label="Sort saved materials">
           <option value="newest">Newest first</option>
           <option value="oldest">Oldest first</option>
           <option value="alpha">A → Z</option>
@@ -936,14 +948,13 @@
         </select>
       </div>
 
-      <!-- Type filter: All / Reviewers / Summaries -->
-      <div id="savedTypeFilters" class="flex gap-1.5 mb-2 flex-wrap"></div>
-
-      <!-- Subject filter: auto-populated -->
-      <div id="savedSubjectFilters" class="flex gap-1.5 mb-3 overflow-x-auto pb-1"></div>
-
-      <div id="savedList" class="space-y-2"></div>
-      <p id="emptyLibrary" class="text-sm opacity-50 text-center py-8">No saved reviewers yet.</p>
+      <label class="saved-library-search"><i class="fa-solid fa-magnifying-glass"></i><input id="savedSearchInput" type="search" placeholder="Search reviewers, summaries, or subjects…" oninput="renderSavedList()" autocomplete="off"><kbd>/</kbd></label>
+      <div class="saved-filter-label">CONTENT TYPE</div>
+      <div id="savedTypeFilters" class="saved-type-filter-row"></div>
+      <div class="saved-subject-heading"><span>SUBJECTS</span><span>Filter your library</span></div>
+      <div id="savedSubjectFilters" class="saved-subject-filter-row"></div>
+      <div id="savedList" class="saved-list-grid"></div>
+      <div id="emptyLibrary" class="saved-empty-state"><span class="saved-empty-icon"><i class="fa-solid fa-book-open"></i></span><h3>Your library is ready for its first save</h3><p>Generate a reviewer or summary, then save it here to build your personal study collection.</p><button type="button" onclick="switchReviewerPane('generate')" class="saved-empty-cta"><i class="fa-solid fa-wand-magic-sparkles"></i> Generate your first reviewer</button></div>
       <p id="emptySavedFilter" class="hidden text-sm opacity-50 text-center py-8">
         No items match your filters.
         <button onclick="resetSavedFilters()" class="text-indigo-400 hover:underline ml-1">Clear filters</button>
