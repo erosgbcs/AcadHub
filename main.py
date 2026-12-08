@@ -270,14 +270,37 @@ def normalize_materials(result: dict) -> dict:
         ans = q.get("answer", "")
         if isinstance(ans, list):
             ans = ", ".join(str(a) for a in ans)
+        raw_type = str(q.get("type", "")).strip().lower()
+        type_key = re.sub(r"[^a-z]", "", raw_type)
+        type_aliases = {
+            "multiplechoice": "multiplechoice", "mcq": "multiplechoice",
+            "multiplechoices": "multiplechoice", "choice": "multiplechoice",
+            "truefalse": "truefalse", "tf": "truefalse",
+            "identification": "identification", "identify": "identification",
+            "enumeration": "enumeration", "enumerate": "enumeration",
+            "fillintheblank": "fillblank", "fillblank": "fillblank",
+        }
+        normalized_type = type_aliases.get(type_key, type_key)
+        question_text = re.sub(r"(?i)<br\s*/?>", "\n", str(q["question"]))
+        question_text = re.sub(r"(?i)</?p\s*>", "\n", question_text)
+        question_text = re.sub(r"\n{3,}", "\n\n", question_text).strip()
         item = {
-            "type": str(q.get("type", "")).lower().replace(" ", "").replace("_", ""),
-            "question": str(q["question"]),
+            "type": normalized_type,
+            "question": question_text,
             "answer": str(ans) if not isinstance(ans, bool) else ("True" if ans else "False"),
         }
         opts = q.get("options")
         if isinstance(opts, list):
-            item["options"] = [str(o) for o in opts]
+            item["options"] = [re.sub(r"(?i)<br\s*/?>", " ", str(o)).strip() for o in opts]
+        if normalized_type == "multiplechoice":
+            choices = item.get("options", [])
+            if len(choices) < 2:
+                continue
+            if item["answer"] not in choices:
+                match = next((c for c in choices if c.casefold() == item["answer"].casefold()), None)
+                if match is None:
+                    continue
+                item["answer"] = match
         quiz.append(item)
     result["quiz"] = quiz
     return result
@@ -561,16 +584,23 @@ def parse_json_response(v: str) -> dict:
 
 
 def build_ai_prompt(text: str, quiz_types: dict, flashcard_count: int) -> str:
-    return f"""Create study materials from the notes below.
-Return JSON only, with exactly these keys:
+    return f"""Create study materials using ONLY the notes below.
+Return valid JSON only, with exactly these keys:
 summary: array of concise strings
 flashcards: array of objects with term and definition strings
-quiz: array of objects with type, question, answer, optional options array
+quiz: array of objects with type, question, answer, and options only for multiplechoice
 
-Create up to {flashcard_count} flashcards. Quiz counts by type: {json.dumps(quiz_types)}.
-Allowed quiz types: truefalse, identification, enumeration, multiplechoice, what, who, where, when.
-For multiple choice, options must be an array and answer must exactly match one option.
-For truefalse, answer must be exactly True or False.
+Create up to {flashcard_count} flashcards.
+Requested quiz counts (produce EXACTLY these counts when the notes contain enough information): {json.dumps(quiz_types)}.
+Use ONLY these exact type values: truefalse, identification, enumeration, multiplechoice.
+IMPORTANT TYPE RULES:
+- If the requested count for multiplechoice is greater than zero, create that many multiple-choice questions. Do NOT label them identification, truefalse, or enumeration.
+- Every multiplechoice question MUST have exactly four distinct options in an array. The answer MUST be copied exactly from one of those four options.
+- Identification questions must have type "identification" and must not include options.
+- True/false questions must have type "truefalse" and answer exactly "True" or "False".
+- Enumeration questions must have type "enumeration".
+- Do not add extra quiz questions or change one requested type into another. Do not include headings, markdown, HTML, or <br> tags in any field.
+- If the notes do not support a requested question, omit that question rather than inventing facts.
 
 NOTES:
 {text}
