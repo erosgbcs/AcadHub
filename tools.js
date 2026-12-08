@@ -896,25 +896,56 @@ let libraryChatBusy = false;
 function appendLibraryChatMessage(role, message, sources = []) {
   const container = document.getElementById('libraryChatMessages');
   if (!container) return;
-  const wrapper = document.createElement('div');
-  wrapper.className = `rounded-xl p-3 text-sm whitespace-pre-wrap break-words ${role === 'user' ? 'bg-indigo-500/15 ml-6' : 'bg-white/5 mr-6'}`;
-  const heading = document.createElement('p');
-  heading.className = 'text-[10px] uppercase tracking-wide opacity-50 mb-1';
-  heading.textContent = role === 'user' ? 'You' : 'AI';
+  container.querySelector('.chat-welcome')?.remove();
+  container.querySelector('.chat-suggestions')?.remove();
+  const wrapper = document.createElement('article');
+  wrapper.className = `chat-message chat-message-${role === 'user' ? 'user' : 'assistant'}`;
+  const avatar = document.createElement('span');
+  avatar.className = 'chat-message-avatar';
+  avatar.innerHTML = role === 'user' ? '<i class="fa-solid fa-user"></i>' : '<i class="fa-solid fa-sparkles"></i>';
+  avatar.setAttribute('aria-hidden', 'true');
+  const body = document.createElement('div');
+  body.className = 'chat-message-body';
+  const meta = document.createElement('div');
+  meta.className = 'chat-message-meta';
+  const author = document.createElement('span');
+  author.textContent = role === 'user' ? 'You' : 'AcadHub AI';
+  meta.appendChild(author);
   const content = document.createElement(role === 'user' ? 'p' : 'div');
-  content.className = role === 'user' ? 'whitespace-pre-wrap' : 'chat-rich-content';
+  content.className = role === 'user' ? 'chat-user-content' : 'chat-rich-content';
   if (role === 'user') content.textContent = message;
   else renderChatMarkdown(content, message);
-  wrapper.append(heading, content);
+  body.append(meta, content);
   if (sources.length) {
     const sourceList = document.createElement('p');
-    sourceList.className = 'text-[10px] opacity-50 mt-2';
-    sourceList.textContent = `Library matches: ${sources.map(source => source.label).join('; ')}`;
-    wrapper.appendChild(sourceList);
+    sourceList.className = 'chat-source-list';
+    sourceList.innerHTML = '<i class="fa-solid fa-book-open"></i> Based on: ';
+    sourceList.appendChild(document.createTextNode(sources.map(source => source.label).join(' · ')));
+    body.appendChild(sourceList);
   }
+  if (role !== 'user') {
+    const actions = document.createElement('div');
+    actions.className = 'chat-message-actions';
+    const copy = document.createElement('button');
+    copy.type = 'button';
+    copy.className = 'chat-copy-button';
+    copy.innerHTML = '<i class="fa-regular fa-copy"></i> Copy';
+    copy.setAttribute('aria-label', 'Copy AI response');
+    copy.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(message);
+        copy.innerHTML = '<i class="fa-solid fa-check"></i> Copied';
+        setTimeout(() => { copy.innerHTML = '<i class="fa-regular fa-copy"></i> Copy'; }, 1600);
+      } catch (error) { showNotification('Clipboard access is unavailable.', 'error'); }
+    });
+    actions.appendChild(copy);
+    body.appendChild(actions);
+  }
+  wrapper.append(avatar, body);
   container.appendChild(wrapper);
-  while (container.children.length > 40) container.firstElementChild.remove();
-  container.scrollTop = container.scrollHeight;
+  while (container.querySelectorAll('.chat-message').length > 40) container.querySelector('.chat-message')?.remove();
+  container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+  return wrapper;
 }
 
 function appendInlineChatMarkdown(parent, text) {
@@ -1073,6 +1104,22 @@ function clearLibraryChatHistory() {
   copy.append(title, hint);
   welcome.append(icon, copy);
   messages.appendChild(welcome);
+  const suggestions = document.createElement('div');
+  suggestions.className = 'chat-suggestions';
+  [
+    ['fa-list-check', 'Summarize my notes', 'Summarize my study notes'],
+    ['fa-lightbulb', 'Explain key concepts', 'Explain the most important concepts in my library'],
+    ['fa-circle-question', 'Make me a quiz', 'Create a short quiz based on my saved materials']
+  ].forEach(([iconName, label, prompt]) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.chatPrompt = prompt;
+    const iconElement = document.createElement('i');
+    iconElement.className = `fa-solid ${iconName}`;
+    button.append(iconElement, document.createTextNode(` ${label}`));
+    suggestions.appendChild(button);
+  });
+  messages.appendChild(suggestions);
   messages.scrollTop = 0;
   showNotification('Chat history cleared.', 'success');
 }
@@ -1090,9 +1137,9 @@ async function runLibraryChat(question) {
   }
   if (clearButton) clearButton.disabled = true;
   appendLibraryChatMessage('user', question);
-  const pending = document.createElement('p');
-  pending.className = 'text-xs opacity-60';
-  pending.textContent = 'Searching your library and asking AI…';
+  const pending = document.createElement('div');
+  pending.className = 'chat-thinking';
+  pending.innerHTML = '<span class="chat-thinking-avatar"><i class="fa-solid fa-sparkles"></i></span><span class="chat-thinking-copy">Thinking<span class="chat-thinking-dots"><i></i><i></i><i></i></span></span>';
   messages?.appendChild(pending);
   if (messages) messages.scrollTop = messages.scrollHeight;
 
@@ -1113,7 +1160,8 @@ async function runLibraryChat(question) {
     libraryChatBusy = false;
     if (submitButton) {
       submitButton.disabled = false;
-      submitButton.innerHTML = '<i class="fa-solid fa-paper-plane mr-2"></i>Ask';
+      submitButton.innerHTML = '<i class="fa-solid fa-arrow-up"></i>';
+      submitButton.setAttribute('aria-label', 'Send message');
     }
     if (clearButton) clearButton.disabled = false;
     input?.focus();
@@ -1127,6 +1175,7 @@ function submitLibraryChat(event) {
   if (!question) return;
   requireAuth('Sign in to ask AI about your saved study information.', () => {
     input.value = '';
+    input.style.height = '';
     runLibraryChat(question);
   });
 }
@@ -1394,3 +1443,31 @@ async function convertSelectedFiles() {
     button.disabled = false;
   }
 }
+
+
+// Polished chat composer interactions: autosize, Enter-to-send, and prompt chips.
+(function initStudyChatUX() {
+  const setup = () => {
+    const input = document.getElementById('libraryChatInput');
+    const messages = document.getElementById('libraryChatMessages');
+    if (!input || input.dataset.uxReady) return;
+    input.dataset.uxReady = 'true';
+    const resize = () => { input.style.height = 'auto'; input.style.height = `${Math.min(input.scrollHeight, 160)}px`; };
+    input.addEventListener('input', resize);
+    input.addEventListener('keydown', event => {
+      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        input.closest('form')?.requestSubmit();
+      }
+    });
+    messages?.addEventListener('click', event => {
+      const chip = event.target.closest('[data-chat-prompt]');
+      if (!chip) return;
+      input.value = chip.dataset.chatPrompt || '';
+      resize();
+      input.focus();
+    });
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setup, { once: true });
+  else setup();
+})();
