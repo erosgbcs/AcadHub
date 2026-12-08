@@ -203,8 +203,16 @@ async function openPublicMaterial(materialId) {
     const questions = ['multipleChoice', 'trueFalse', 'identification', 'enumeration'].flatMap(type =>
       (Array.isArray(quiz[type]) ? quiz[type] : []).map(q => ({ ...q, _type: type }))
     );
-    window.publicMaterialSession = { cards, questions, cardIndex: 0, cardRevealed: false, questionIndex: 0, answers: {}, score: 0, finished: false };
-    body.innerHTML = `<div class="community-material-tag">PUBLIC ${communityEsc(item.type === 'deck' ? 'DECK' : 'REVIEWER')}</div><h2 class="text-xl font-bold mb-1">${communityEsc(item.title || 'Untitled reviewer')}</h2><p class="text-xs opacity-60 mb-4">${communityEsc(item.subject || 'General')} · By ${communityEsc(item.authorName || 'AcadHub student')}</p><div class="community-study-toolbar"><span>${cards.length} flashcards · ${questions.length} questions</span><button class="community-study-btn" onclick="startPublicMaterialStudy()"><i class="fa-solid fa-graduation-cap mr-1"></i>Start studying</button></div><div id="publicMaterialStudy" class="community-study-area"><h3 class="community-section-title">Study material preview</h3><p class="text-sm opacity-70">Start studying to flip flashcards, answer questions, and track your score.</p><div class="community-material-preview">${cards.length ? `${cards.length} flashcards ready` : 'No flashcards'} · ${questions.length ? `${questions.length} practice questions ready` : 'No quiz questions'}</div></div>`;
+    window.publicMaterialSession = { cards, allCards: cards, questions, allQuestions: questions, cardIndex: 0, cardRevealed: false, questionIndex: 0, answers: {}, score: 0, finished: false };
+    const typeCounts = questions.reduce((counts, q) => { counts[q._type] = (counts[q._type] || 0) + 1; return counts; }, {});
+    const modeOptions = [
+      ...(cards.length ? [`<option value="flashcards">Flashcards (${cards.length})</option>`] : []),
+      ...[['multipleChoice','Multiple choice'],['trueFalse','True or false'],['identification','Identification'],['enumeration','Enumeration']]
+        .filter(([type]) => typeCounts[type]).map(([type,label]) => `<option value="${type}">${label} (${typeCounts[type]})</option>`),
+      ...(questions.length ? [`<option value="all-questions">All questions (${questions.length})</option>`] : []),
+      ...(cards.length && questions.length ? [`<option value="all">Everything (${cards.length + questions.length})</option>`] : [])
+    ].join('');
+    body.innerHTML = `<div class="community-material-tag">PUBLIC ${communityEsc(item.type === 'deck' ? 'DECK' : 'REVIEWER')}</div><h2 class="text-xl font-bold mb-1">${communityEsc(item.title || 'Untitled reviewer')}</h2><p class="text-xs opacity-60 mb-4">${communityEsc(item.subject || 'General')} · By ${communityEsc(item.authorName || 'AcadHub student')}</p><div class="community-study-toolbar"><span>${cards.length} flashcards · ${questions.length} questions</span></div><div class="public-study-picker"><label for="publicStudyMode">Choose what you want to study</label><select id="publicStudyMode" ${!modeOptions ? 'disabled' : ''}>${modeOptions || '<option>No study material available</option>'}</select><button class="community-study-btn" onclick="startPublicMaterialStudy()" ${!modeOptions ? 'disabled' : ''}><i class="fa-solid fa-graduation-cap mr-1"></i>Start studying</button></div><div id="publicMaterialStudy" class="community-study-area"><h3 class="community-section-title">Study material preview</h3><p class="text-sm opacity-70">Choose flashcards, a question type, or all available material to begin.</p><div class="community-material-preview">${cards.length ? `${cards.length} flashcards ready` : 'No flashcards'} · ${questions.length ? `${questions.length} practice questions ready` : 'No quiz questions'}</div></div>`;
   } catch (err) {
     console.error('Public material load failed:', err);
     body.innerHTML = '<div class="community-empty">Could not load this reviewer.</div>';
@@ -229,12 +237,19 @@ function ensurePublicStudyOverlay() {
     </div>`;
   document.body.appendChild(overlay);
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !overlay.classList.contains('hidden')) exitPublicMaterialStudy(); });
+  overlay.addEventListener('click', (event) => { if (event.target === overlay) exitPublicMaterialStudy(); });
   return overlay;
 }
 
-function startPublicMaterialStudy() {
+function startPublicMaterialStudy(mode) {
   const session = window.publicMaterialSession;
   if (!session) return;
+  mode = mode || document.getElementById('publicStudyMode')?.value || 'all';
+  const allQuestions = session.allQuestions || session.questions;
+  session.studyMode = mode;
+  session.cards = mode === 'flashcards' || mode === 'all' ? session.allCards : [];
+  session.questions = mode === 'all' || mode === 'all-questions' ? allQuestions
+    : ['multipleChoice','trueFalse','identification','enumeration'].includes(mode) ? allQuestions.filter(q => q._type === mode) : [];
   session.cardIndex = 0; session.cardRevealed = false; session.questionIndex = 0;
   session.answers = {}; session.score = 0; session.finished = false;
   session.phase = session.cards.length ? 'cards' : 'quiz';
@@ -379,10 +394,16 @@ function nextPublicMaterialQuestion() {
 function exitPublicMaterialStudy() {
   document.getElementById('publicStudyFullscreen')?.classList.add('hidden');
   document.body.classList.remove('public-study-open');
-  document.getElementById('publicMaterialModal')?.classList.remove('hidden');
+  const modal = document.getElementById('publicMaterialModal');
+  if (modal) modal.classList.remove('hidden');
 }
 
-function closePublicMaterial() { document.getElementById('publicMaterialModal')?.classList.add('hidden'); if (!document.querySelector('.community-profile-modal:not(.hidden), #profileManagementModal:not(.hidden)')) document.body.classList.remove('modal-open'); }
+function closePublicMaterial() {
+  document.getElementById('publicStudyFullscreen')?.classList.add('hidden');
+  document.body.classList.remove('public-study-open');
+  document.getElementById('publicMaterialModal')?.classList.add('hidden');
+  if (!document.querySelector('.community-profile-modal:not(.hidden), #profileManagementModal:not(.hidden)')) document.body.classList.remove('modal-open');
+}
 
 async function setSavedVisibility(index, visibility) {
   const user = communityUser();

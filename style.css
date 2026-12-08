@@ -5431,3 +5431,40 @@ html.light .saved-list-grid .saved-card { background:#fff;border-color:rgba(148,
   box-shadow: 0 0 0 3px rgba(99, 102, 241, .14);
   outline: none;
 }
+
+/* Public deck study: selectable formats and reliable mobile fullscreen exit */
+.public-study-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .65rem;
+  align-items: end;
+  margin: 1rem 0;
+  padding: .9rem;
+  border: 1px solid var(--border-input, rgba(148,163,184,.25));
+  border-radius: 1rem;
+  background: var(--bg-card, rgba(148,163,184,.06));
+}
+.public-study-picker label { grid-column: 1 / -1; font-size: .78rem; font-weight: 700; }
+.public-study-picker select {
+  width: 100%; min-width: 0; min-height: 2.8rem; padding: .65rem .75rem;
+  border: 1px solid var(--border-input, rgba(148,163,184,.3)); border-radius: .7rem;
+  color: var(--text-body, inherit); background: var(--bg-input, transparent);
+}
+.public-study-picker .community-study-btn { min-height: 2.8rem; white-space: nowrap; }
+.public-study-fullscreen {
+  position: fixed; inset: 0; z-index: 10000; width: 100%; height: 100vh; height: 100dvh;
+  overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  padding: max(env(safe-area-inset-top), .5rem) max(env(safe-area-inset-right), .5rem) max(env(safe-area-inset-bottom), .5rem) max(env(safe-area-inset-left), .5rem);
+}
+.public-study-fullscreen.hidden { display: none !important; }
+.public-study-shell { min-height: calc(100% - 1rem); display: flex; flex-direction: column; }
+.public-study-topbar { position: sticky; top: 0; z-index: 2; }
+.public-study-stage { flex: 1 0 auto; min-height: 0; }
+.public-study-actions { position: sticky; bottom: 0; z-index: 2; padding-bottom: max(.75rem, env(safe-area-inset-bottom)); background: inherit; }
+body.public-study-open { overflow: hidden; }
+@media (max-width: 480px) {
+  .public-study-picker { grid-template-columns: 1fr; }
+  .public-study-picker label { grid-column: auto; }
+  .public-study-picker .community-study-btn { width: 100%; }
+  .public-study-shell { min-height: 100%; }
+}
