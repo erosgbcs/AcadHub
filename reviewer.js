@@ -45,7 +45,6 @@ const el = {
   numMultipleChoice: null,
   accuracyInfo: null,
   submitBtn: null,
-  quickSummarizeBtn: null,
   previewSummaryBox: null,
   previewSummaryList: null,
   
@@ -134,7 +133,6 @@ function cacheElements() {
   el.numMultipleChoice = document.getElementById('numMultipleChoice');
   el.accuracyInfo = document.getElementById('accuracyInfo');
   el.submitBtn = document.getElementById('submitBtn');
-  el.quickSummarizeBtn = document.getElementById('quickSummarizeBtn');
   el.previewSummaryBox = document.getElementById('previewSummaryBox');
   el.previewSummaryList = document.getElementById('previewSummaryList');
   
@@ -228,9 +226,6 @@ function setupEventListeners() {
     el.submitBtn.addEventListener('click', handleGenerate);
   }
   
-  if (el.quickSummarizeBtn) {
-    el.quickSummarizeBtn.addEventListener('click', quickSummarize);
-  }
   
   // Save / Share buttons from results
   if (el.saveAsNoteBtn) {
@@ -688,80 +683,6 @@ function awardXpForGeneration(result) {
   renderHomeDashboard();
   
   return totalXp;
-}
-
-// ============================================================
-// QUICK SUMMARIZE
-// ============================================================
-function quickSummarize() {
-  if (!el.studyNotes) return;
-  
-  const content = el.studyNotes.value.trim();
-  if (!content) {
-    showNotification('Please add notes first.', 'warning');
-    return;
-  }
-  
-  // Show loading state
-  if (el.quickSummarizeBtn) {
-    el.quickSummarizeBtn.disabled = true;
-    el.quickSummarizeBtn.innerHTML = '<i class="fa-solid fa-spinner animate-spin mr-2"></i>Summarizing...';
-  }
-  
-  // Save current notes state for later
-  lastQuickSummary = content;
-  
-  // Call API for quick summary using existing /api/summary endpoint
-  apiCall(API_ENDPOINTS.summary, {
-    json: { content }
-  }).then(result => {
-    // Show preview
-    showQuickSummaryPreview(result);
-    
-    // Save to library option
-    if (el.saveToLibraryBtn) {
-      el.saveToLibraryBtn.classList.remove('hidden');
-    }
-  }).catch(err => {
-    console.error('Quick summarize error:', err);
-    
-    // Provide helpful error messages
-    if (err.message && err.message.includes('offline')) {
-      showNotification('You are offline. AI features need internet connection.', 'warning');
-    } else if (err.message && err.message.includes('credits')) {
-      showNotification('Out of credits. Please buy more to generate summaries.', 'warning');
-    } else if (err.message && err.message.includes('402')) {
-      showNotification('Out of AI credits. Please contact admin to top up.', 'warning');
-    } else {
-      showNotification('Failed to generate summary. Please try again.', 'error');
-    }
-  }).finally(() => {
-    if (el.quickSummarizeBtn) {
-      el.quickSummarizeBtn.disabled = false;
-      el.quickSummarizeBtn.innerHTML = '<i class="fa-solid fa-bolt text-amber-400"></i>';
-    }
-  });
-}
-
-// Show quick summary preview
-function showQuickSummaryPreview(result) {
-  if (!result || !el.previewSummaryList) return;
-  
-  const bullets = result.summary || ['No summary generated'];
-  const items = bullets.slice(0, 5).map((b, i) => `<li>${i + 1}. ${b}</li>`).join('');
-  
-  el.previewSummaryList.innerHTML = items || '<li>Summary generated</li>';
-  el.previewSummaryBox.classList.remove('hidden');
-  
-  // Animate in
-  el.previewSummaryBox.style.opacity = '0';
-  el.previewSummaryBox.style.transform = 'translateY(-10px)';
-  
-  setTimeout(() => {
-    el.previewSummaryBox.style.transition = 'opacity .3s ease, transform .3s ease';
-    el.previewSummaryBox.style.opacity = '1';
-    el.previewSummaryBox.style.transform = 'translateY(0)';
-  }, 100);
 }
 
 // ============================================================

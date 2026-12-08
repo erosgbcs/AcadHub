@@ -1057,9 +1057,11 @@ function updateSettingsUI() {
   const html = document.documentElement;
   const isDark = html.classList.contains('dark');
   const dot = document.getElementById('settingsThemeDot');
-  if (dot) {
-    dot.style.left = isDark ? '0.25rem' : '1.25rem';
-  }
+  if (dot) dot.style.left = isDark ? '0.25rem' : '1.25rem';
+  const icon = document.getElementById('headerThemeIcon');
+  const toggle = document.getElementById('headerThemeToggle');
+  if (icon) icon.className = isDark ? 'fa-solid fa-moon text-xs' : 'fa-solid fa-sun text-xs';
+  if (toggle) toggle.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
 }
 
 

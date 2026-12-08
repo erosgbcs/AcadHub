@@ -159,6 +159,7 @@ async function openCommunityProfile(uid) {
   if (!modal || !body) return;
   body.innerHTML = '<div class="community-empty"><i class="fa-solid fa-spinner fa-spin"></i> Loading profile…</div>';
   modal.classList.remove('hidden');
+  document.body.classList.add('modal-open');
   try {
     const [profileSnap, followerSnap, followingSnap, materialSnap] = await Promise.all([
       db.collection('public_profiles').doc(uid).get(),
@@ -184,7 +185,7 @@ async function openCommunityProfile(uid) {
     body.innerHTML = '<div class="community-empty">Could not load this profile.</div>';
   }
 }
-function closeCommunityProfile() { document.getElementById('communityProfileModal')?.classList.add('hidden'); }
+function closeCommunityProfile() { document.getElementById('communityProfileModal')?.classList.add('hidden'); if (!document.querySelector('#profileManagementModal:not(.hidden), #publicMaterialModal:not(.hidden)')) document.body.classList.remove('modal-open'); }
 
 async function openPublicMaterial(materialId) {
   if (!db || !materialId) return;
@@ -205,7 +206,7 @@ async function openPublicMaterial(materialId) {
     body.innerHTML = '<div class="community-empty">Could not load this reviewer.</div>';
   }
 }
-function closePublicMaterial() { document.getElementById('publicMaterialModal')?.classList.add('hidden'); }
+function closePublicMaterial() { document.getElementById('publicMaterialModal')?.classList.add('hidden'); if (!document.querySelector('.community-profile-modal:not(.hidden), #profileManagementModal:not(.hidden)')) document.body.classList.remove('modal-open'); }
 
 async function setSavedVisibility(index, visibility) {
   const user = communityUser();
@@ -256,5 +257,77 @@ async function setSavedVisibility(index, visibility) {
 if (firebaseAvailable && auth) {
   auth.onAuthStateChanged(user => {
     if (user) syncPublicProfile(user);
+  });
+}
+
+
+// ============================================================
+// PROFILE MANAGEMENT
+// ============================================================
+async function openAccountProfile() {
+  const user = communityUser();
+  if (!user) { if (typeof openAuthModal === 'function') openAuthModal(); return; }
+  const modal = document.getElementById('profileManagementModal');
+  if (!modal || !db) return;
+  try {
+    const snap = await db.collection('users').doc(user.uid).get();
+    const data = snap.exists ? snap.data() : {};
+    const parts = (user.displayName || '').trim().split(/\s+/);
+    document.getElementById('profileFirstName').value = data.firstName || parts[0] || '';
+    document.getElementById('profileLastName').value = data.lastName || parts.slice(1).join(' ') || '';
+    document.getElementById('profileInstitution').value = data.institution || '';
+    document.getElementById('profileCourse').value = data.course || data.program || '';
+    modal.classList.remove('hidden');
+    document.body.classList.add('modal-open');
+  } catch (err) {
+    console.error('Could not load editable profile:', err);
+    showNotification('Could not load your profile. Please try again.', 'error');
+  }
+}
+
+function closeProfileManagement() {
+  document.getElementById('profileManagementModal')?.classList.add('hidden');
+  if (!document.querySelector('.community-profile-modal:not(.hidden), #publicMaterialModal:not(.hidden)')) document.body.classList.remove('modal-open');
+}
+
+async function saveManagedProfile(event) {
+  event?.preventDefault();
+  const user = communityUser();
+  if (!user || !db) { requireCommunityLogin(); return; }
+  const profile = {
+    firstName: document.getElementById('profileFirstName').value.trim(),
+    lastName: document.getElementById('profileLastName').value.trim(),
+    institution: document.getElementById('profileInstitution').value.trim(),
+    course: document.getElementById('profileCourse').value.trim(),
+    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+  };
+  if (!profile.firstName) { showNotification('Please enter your first name.', 'warning'); return; }
+  const button = document.querySelector('#profileManagementForm button[type="submit"]');
+  if (button) button.disabled = true;
+  try {
+    await db.collection('users').doc(user.uid).set(profile, { merge: true });
+    await db.collection('public_profiles').doc(user.uid).set({
+      uid: user.uid, ...profile, displayName: [profile.firstName, profile.lastName].filter(Boolean).join(' '),
+      photoURL: user.photoURL || ''
+    }, { merge: true });
+    communityProfileCache = { uid: user.uid, ...profile, photoURL: user.photoURL || '' };
+    if (user.updateProfile) await user.updateProfile({ displayName: [profile.firstName, profile.lastName].filter(Boolean).join(' ') });
+    closeProfileManagement();
+    communityLoaded.people = false;
+    showNotification('Profile updated successfully.', 'success');
+  } catch (err) {
+    console.error('Profile update failed:', err);
+    showNotification('Could not save your profile. Please try again.', 'error');
+  } finally { if (button) button.disabled = false; }
+}
+
+// Keep profile dialogs dismissible on mobile keyboards and hardware Escape.
+if (!window.__acadhubProfileEscapeBound) {
+  window.__acadhubProfileEscapeBound = true;
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    closeCommunityProfile();
+    closeProfileManagement();
+    closePublicMaterial();
   });
 }
