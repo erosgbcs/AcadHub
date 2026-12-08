@@ -19,7 +19,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
   <!-- Custom CSS -->
-  <link rel="stylesheet" href="style.css?v=8" />
+  <link rel="stylesheet" href="style.css?v=7" />
+  <link rel="stylesheet" href="social.css?v=1" />
 </head>
 <body>
 <!-- ===== SPLASH / LOADING SCREEN ===== -->
@@ -105,16 +106,6 @@
       <span id="headerCreditsCount">0</span>
     </div>
 
-    <button type="button" id="headerThemeToggle" onclick="toggleTheme()"
-            class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/10 flex items-center justify-center hover:bg-white/20 transition btn-hover"
-            title="Switch theme" aria-label="Switch theme">
-      <i id="headerThemeIcon" class="fa-solid fa-moon text-xs"></i>
-    </button>
-    <button type="button" onclick="openMoreSettings()"
-            class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/10 flex items-center justify-center hover:bg-white/20 transition btn-hover"
-            title="Settings" aria-label="Open settings">
-      <i class="fa-solid fa-gear text-xs"></i>
-    </button>
     <button onclick="openAuthModal()" id="profileButton"
             class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/10 flex items-center justify-center hover:bg-white/20 transition btn-hover"
             title="Account">
@@ -147,6 +138,10 @@
   <button id="tabCalendar" onclick="switchTab('calendar')" class="flex-1 py-1.5 sm:py-2 rounded-xl text-[10px] sm:text-xs font-semibold transition tab-inactive btn-hover flex flex-col items-center justify-center gap-0.5">
     <i class="fa-solid fa-calendar-days text-base sm:text-lg"></i>
     <span>Calendar</span>
+  </button>
+  <button id="tabCommunity" onclick="openCommunity()" class="flex-1 py-1.5 sm:py-2 rounded-xl text-[10px] sm:text-xs font-semibold transition tab-inactive btn-hover flex flex-col items-center justify-center gap-0.5">
+    <i class="fa-solid fa-users text-base sm:text-lg"></i>
+    <span>Community</span>
   </button>
   <button id="tabMore" onclick="toggleMoreMenu()" aria-expanded="false" aria-controls="moreMenu" class="flex-1 py-1.5 sm:py-2 rounded-xl text-[10px] sm:text-xs font-semibold transition tab-inactive btn-hover flex flex-col items-center justify-center gap-0.5">
     <i class="fa-solid fa-ellipsis text-base sm:text-lg"></i>
@@ -364,7 +359,7 @@
   </div>
   
   <!-- Quick actions -->
-  <div class="grid grid-cols-2 gap-2">
+  <div class="grid grid-cols-3 gap-2">
     <button onclick="openNoteEditor(null)" class="glass-card py-3 text-center btn-hover">
       <i class="fa-solid fa-plus text-indigo-400"></i>
       <p class="text-[10px] mt-1">New Note</p>
@@ -372,6 +367,10 @@
     <button onclick="switchTab('reviewer')" class="glass-card py-3 text-center btn-hover">
       <i class="fa-solid fa-cloud-arrow-up text-cyan-400"></i>
       <p class="text-[10px] mt-1">Upload PDF</p>
+    </button>
+    <button onclick="switchTab('reviewer'); setTimeout(quickSummarize, 200);" class="glass-card py-3 text-center btn-hover">
+      <i class="fa-solid fa-bolt text-amber-400"></i>
+      <p class="text-[10px] mt-1">Summarize</p>
     </button>
   </div>
   
@@ -644,12 +643,27 @@
       <span id="btnContent">Generate</span>
       <span id="genPreview" class="opacity-70 font-normal text-xs">10 cards · 11 quiz</span>
     </button>
+    <button type="button" id="quickSummarizeBtn" onclick="quickSummarize()"
+            class="px-4 py-3 rounded-xl text-xs font-semibold bg-white/5 border border-white/10 hover:bg-white/10 transition btn-hover"
+            title="Quick Summarize">
+      <i class="fa-solid fa-bolt text-amber-400"></i>
+    </button>
   </div>
   <p class="text-center text-[10px] opacity-40 mt-2">
     Powered by <strong>Gemini</strong> · auto-fallback to Grok
     <span id="usageHint" class="ml-2 font-semibold"></span>
     <button onclick="openCreditsModal()" class="ml-1 text-indigo-400 hover:text-indigo-300 font-bold underline transition">Buy Credits</button>
   </p>
+
+
+  <!-- Preview summary (hidden until quick summarize runs) -->
+  <div id="previewSummaryBox" class="hidden mt-3 p-3 bg-white/5 border border-white/10 rounded-xl text-xs">
+    <div class="flex items-center justify-between mb-2">
+      <span class="opacity-60"><i class="fa-solid fa-eye mr-1"></i>Live Preview</span>
+      <button type="button" onclick="openQuickSummarySheet()" class="text-indigo-400 hover:underline btn-hover">Expand</button>
+    </div>
+    <ul id="previewSummaryList" class="space-y-1 opacity-80"></ul>
+  </div>
 </div>
 
 <!-- ===== SKELETON LOADER ===== -->
@@ -1452,6 +1466,22 @@
         </form>
       </div>
 
+      <!-- ===== VIEW: COMMUNITY ===== -->
+      <div id="viewCommunity" class="hidden space-y-4 sm:space-y-6">
+        <section class="glass-card community-hero">
+          <div class="community-hero-icon"><i class="fa-solid fa-users"></i></div>
+          <div><p class="community-eyebrow">ACADHUB COMMUNITY</p><h2>Study together.</h2><p>Discover students and explore public reviewers and decks. Public materials can be viewed by anyone, even without an account.</p></div>
+        </section>
+        <section class="glass-card community-panel">
+          <div class="community-toolbar">
+            <div class="community-mode-switch"><button id="communityPeopleBtn" class="active" onclick="setCommunityMode('people')"><i class="fa-solid fa-user-group"></i> People</button><button id="communityMaterialsBtn" onclick="setCommunityMode('materials')"><i class="fa-solid fa-book-open"></i> Public materials</button></div>
+            <span id="communityStatus" class="community-status">Loading…</span>
+          </div>
+          <label class="community-search"><i class="fa-solid fa-magnifying-glass"></i><input id="communitySearch" type="search" placeholder="Search students, schools, or courses…" oninput="renderCommunity()" autocomplete="off"></label>
+          <div id="communityResults" class="community-grid" aria-live="polite"><div class="community-empty">Loading community…</div></div>
+        </section>
+      </div>
+
     </div>
 
 
@@ -1712,11 +1742,9 @@
         <input type="email" id="authEmail" placeholder="Email" required class="w-full py-3 px-4 bg-white/10 border border-white/10 rounded-xl text-sm" />
         <input type="password" id="authPassword" placeholder="Password" required class="w-full py-3 px-4 bg-white/10 border border-white/10 rounded-xl text-sm" />
         <div id="authNameFields" class="space-y-3 hidden">
-          <div class="grid grid-cols-2 gap-2">
-            <input type="text" id="authFirstName" placeholder="First name" autocomplete="given-name" class="w-full min-w-0 py-3 px-4 bg-white/10 border border-white/10 rounded-xl text-sm" />
-            <input type="text" id="authLastName" placeholder="Last name" autocomplete="family-name" class="w-full min-w-0 py-3 px-4 bg-white/10 border border-white/10 rounded-xl text-sm" />
-          </div>
-          <input type="text" id="authInstitution" placeholder="School / Institution" autocomplete="organization" class="w-full py-3 px-4 bg-white/10 border border-white/10 rounded-xl text-sm" />
+          <input type="text" id="authFirstName" placeholder="First Name" class="w-full py-3 px-4 bg-white/10 border border-white/10 rounded-xl text-sm" />
+          <input type="text" id="authLastName" placeholder="Last Name" class="w-full py-3 px-4 bg-white/10 border border-white/10 rounded-xl text-sm" />
+          <input type="text" id="authInstitution" placeholder="Institution / School" class="w-full py-3 px-4 bg-white/10 border border-white/10 rounded-xl text-sm" />
           <input type="text" id="authCourse" placeholder="Course / Program" class="w-full py-3 px-4 bg-white/10 border border-white/10 rounded-xl text-sm" />
         </div>
         <div id="authError" class="hidden text-xs text-rose-400"></div>
@@ -1745,26 +1773,6 @@
     <!-- NEW: Scrollable Body -->
     <div class="p-6 overflow-y-auto flex-1">
       <div class="space-y-4">
-
-      <section class="pt-1 pb-4 border-b border-white/10">
-        <div class="flex items-center justify-between mb-3">
-          <div>
-            <h4 class="text-sm font-semibold">Profile management</h4>
-            <p class="text-[11px] opacity-60 mt-0.5">Keep your academic details up to date.</p>
-          </div>
-          <i class="fa-solid fa-user-pen text-indigo-400"></i>
-        </div>
-        <div class="space-y-2">
-          <div class="grid grid-cols-2 gap-2">
-            <input id="profileFirstName" type="text" placeholder="First name" autocomplete="given-name" class="w-full min-w-0 py-2.5 px-3 bg-white/10 border border-white/10 rounded-xl text-xs" />
-            <input id="profileLastName" type="text" placeholder="Last name" autocomplete="family-name" class="w-full min-w-0 py-2.5 px-3 bg-white/10 border border-white/10 rounded-xl text-xs" />
-          </div>
-          <input id="profileInstitution" type="text" placeholder="School / Institution" autocomplete="organization" class="w-full py-2.5 px-3 bg-white/10 border border-white/10 rounded-xl text-xs" />
-          <input id="profileCourse" type="text" placeholder="Course / Program" class="w-full py-2.5 px-3 bg-white/10 border border-white/10 rounded-xl text-xs" />
-          <button type="button" onclick="saveProfileDetails()" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold btn-hover">Save profile</button>
-          <p id="profileSaveStatus" class="text-[10px] opacity-60" aria-live="polite">Sign in to manage your profile.</p>
-        </div>
-      </section>
 
       <!-- Theme presets -->
       <div>
@@ -1797,6 +1805,14 @@
           <option value="1" selected>Comfy</option>
           <option value="1.15">Spacious</option>
         </select>
+      </div>
+
+            <!-- Light mode toggle -->
+      <div class="flex items-center justify-between pt-2 border-b border-white/10 pb-2">
+        <label class="text-xs font-semibold">Light Mode</label>
+        <button id="settingsThemeToggle" onclick="toggleTheme()" class="w-10 h-6 rounded-full bg-white/10 relative transition btn-hover">
+          <span id="settingsThemeDot" class="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition"></span>
+        </button>
       </div>
 
       <!-- Sound effects toggle -->
@@ -1913,6 +1929,25 @@
   </div>
 </div>
 </div><!-- end settingsModal (was missing; trapped sheets inside it) -->
+  <!-- ===== QUICK SUMMARY SHEET (now centered) ===== -->
+  <div id="quickSummarySheet" data-modal class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onclick="closeQuickSummarySheetBackdrop(event)">
+    <div class="glass-card w-full max-w-md rounded-2xl p-5 max-h-[80vh] overflow-y-auto" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between mb-4">
+        <p class="text-sm font-semibold"><i class="fa-solid fa-bolt mr-2"></i>Quick Summary</p>
+        <button onclick="closeQuickSummarySheet()" class="text-xs opacity-50 hover:opacity-100 btn-hover"><i class="fa-solid fa-times"></i></button>
+      </div>
+      <div id="quickSummaryLoading" class="hidden text-center py-8">
+        <i class="fa-solid fa-spinner animate-spin text-indigo-400 text-xl"></i>
+        <p class="text-xs mt-2 opacity-60">Summarizing...</p>
+      </div>
+      <ul id="quickSummaryList" class="space-y-2 text-sm"></ul>
+      <p id="quickSummaryEmpty" class="hidden text-xs opacity-50 text-center py-6">No summary yet. Paste notes or upload a file, then tap Quick Summarize.</p>
+      <button id="saveQuickSummaryBtn" onclick="saveQuickSummaryToLibrary()" class="hidden w-full mt-4 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold btn-hover">
+        <i class="fa-solid fa-bookmark mr-2"></i>Save to Library
+      </button>
+    </div>
+  </div>
+
   <!-- ===== SAVED ITEM ACTION SHEET (now centered) ===== -->
   <div id="itemActionSheet" data-modal class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onclick="closeActionSheetBackdrop(event)">
     <div class="glass-card w-full max-w-md rounded-2xl p-5" onclick="event.stopPropagation()">
@@ -2105,6 +2140,14 @@
 </div>
 
   <!-- ===== FIREBASE SDK ===== -->
+  <!-- ===== COMMUNITY PROFILE MODAL ===== -->
+  <div id="communityProfileModal" class="hidden fixed inset-0 z-[100] bg-black/70 backdrop-blur-sm p-3 sm:p-6" onclick="if(event.target===this)closeCommunityProfile()">
+    <div class="glass-card community-modal"><div class="community-modal-head"><h2>Student profile</h2><button onclick="closeCommunityProfile()" aria-label="Close profile"><i class="fa-solid fa-xmark"></i></button></div><div id="communityProfileBody" class="community-modal-body"></div></div>
+  </div>
+  <div id="publicMaterialModal" class="hidden fixed inset-0 z-[101] bg-black/70 backdrop-blur-sm p-3 sm:p-6" onclick="if(event.target===this)closePublicMaterial()">
+    <div class="glass-card community-modal"><div class="community-modal-head"><h2>Public reviewer</h2><button onclick="closePublicMaterial()" aria-label="Close reviewer"><i class="fa-solid fa-xmark"></i></button></div><div id="publicMaterialBody" class="community-modal-body"></div></div>
+  </div>
+
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
@@ -2117,9 +2160,10 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="sounds.js"></script>
   <script src="particles.js"></script>
-  <script src="core.js?v=6"></script>
-  <script src="study.js?v=5"></script>
-  <script src="app.js?v=6"></script>
+  <script src="core.js?v=5"></script>
+  <script src="study.js?v=4"></script>
+  <script src="app.js?v=5"></script>
+  <script src="social.js?v=1"></script>
   <script src="tools.js?v=6"></script>
   <script src="tour.js"></script>
 <!-- PDF Parsing -->

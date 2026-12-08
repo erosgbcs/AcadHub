@@ -245,6 +245,7 @@ const TEST_ATTEMPT_LS = 'acadhub_test_attempt';
 const TEST_HISTORY_LS = 'acadhub_test_history';
 const TEST_TIME_LIMITS = { easy: 0, medium: 20, hard: 15 };
 let currentResults = null;
+let lastQuickSummary = null;
 let offlineQueue = [];
 let backendAvailable = false;
 let calendarMonth = new Date().getMonth();
@@ -775,6 +776,7 @@ function switchTab(tab) {
 
 const viewMap = {
   'home': 'viewHome',
+  'community': 'viewCommunity',
   'notes': 'viewNotes',
   'reviewer': 'viewReviewer',
   'library': 'viewLibrary',
@@ -802,6 +804,7 @@ const viewMap = {
 
 const tabMap = {
   'home': 'tabHome',
+  'community': 'tabCommunity',
   'notes': 'tabNotes',
   'reviewer': 'tabReviewer',
   'library': 'tabLibrary',
@@ -824,6 +827,7 @@ const tabMap = {
   // Refresh data for certain tabs
   // Refresh data for certain tabs
   if (tab === 'home') renderHomeDashboard();
+  if (tab === 'community' && typeof renderCommunity === 'function') renderCommunity();
   if (tab === 'calendar') renderCalendar();
   if (tab === 'notes') { renderNotesList(); renderSubjectFilters(); }
   if (tab === 'reviewer') updateSavedCount();
@@ -1050,13 +1054,11 @@ function toggleTheme() {
 
 
 function updateSettingsUI() {
-  const isDark = document.documentElement.classList.contains('dark');
-  const icon = document.getElementById('headerThemeIcon');
-  const toggle = document.getElementById('headerThemeToggle');
-  if (icon) icon.className = `fa-solid ${isDark ? 'fa-sun' : 'fa-moon'} text-xs`;
-  if (toggle) {
-    toggle.title = isDark ? 'Switch to light theme' : 'Switch to dark theme';
-    toggle.setAttribute('aria-label', toggle.title);
+  const html = document.documentElement;
+  const isDark = html.classList.contains('dark');
+  const dot = document.getElementById('settingsThemeDot');
+  if (dot) {
+    dot.style.left = isDark ? '0.25rem' : '1.25rem';
   }
 }
 

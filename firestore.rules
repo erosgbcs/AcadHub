@@ -1,23 +1,16 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // ---- Admin check ----
     function isAdmin() {
       return request.auth != null
           && request.auth.token.email == 'gabrielagsamosam@gmail.com';
     }
-
     function isOwner(uid) {
-      return request.auth != null
-          && request.auth.uid == uid;
+      return request.auth != null && request.auth.uid == uid;
     }
 
-    // ---- User tree ----
     match /users/{uid} {
       allow read, write: if isOwner(uid) || isAdmin();
-
-      // Usage: server (Admin SDK) writes only.
       match /usage_daily/{day} {
         allow read: if isOwner(uid) || isAdmin();
         allow write: if false;
@@ -30,28 +23,58 @@ service cloud.firestore {
         allow read: if isOwner(uid) || isAdmin();
         allow write: if isAdmin();
       }
-
-      // ===== NEW: NOTIFICATIONS RULE =====
       match /notifications/{docId} {
         allow read, update, delete: if isOwner(uid) || isAdmin();
         allow create: if isAdmin();
       }
-
-      // Existing subcollections: unchanged behavior
+      // Library source documents remain owner-only. Public copies are served
+      // from /public_materials so anonymous visitors never read private data.
+      match /library/{itemId} {
+        allow read, write: if isOwner(uid) || isAdmin();
+      }
       match /{sub}/{docId} {
         allow read, write: if isOwner(uid) || isAdmin();
       }
     }
 
-    // ---- Shared reviewers ----
+    // Public, non-sensitive profile fields only. A user controls their own profile.
+    match /public_profiles/{uid} {
+      allow read: if true;
+      allow create, update, delete: if isOwner(uid);
+    }
+
+    // Only public copies are placed here; anonymous visitors may read them.
+    match /public_materials/{materialId} {
+      allow read: if true;
+      allow create: if request.auth != null
+                    && request.resource.data.ownerUid == request.auth.uid;
+      allow update: if request.auth != null
+                    && resource.data.ownerUid == request.auth.uid
+                    && request.resource.data.ownerUid == request.auth.uid;
+      allow delete: if request.auth != null
+                    && resource.data.ownerUid == request.auth.uid;
+    }
+
+    // Follow graph is readable for public follower/following counts.
+    // A signed-in user may only create/delete their own outgoing follow edge.
+    match /follows/{followId} {
+      allow read: if true;
+      allow create: if request.auth != null
+                    && request.resource.data.followerUid == request.auth.uid
+                    && request.resource.data.followingUid is string
+                    && request.resource.data.followingUid != request.auth.uid
+                    && followId == request.auth.uid + '_' + request.resource.data.followingUid;
+      allow delete: if request.auth != null
+                    && resource.data.followerUid == request.auth.uid;
+      allow update: if false;
+    }
+
     match /shared_reviewers/{docId} {
       allow read: if true;
       allow create: if request.auth != null;
       allow delete: if request.auth != null
                     && request.auth.uid == resource.data.author.uid;
     }
-
-    // ---- Evaluations ----
     match /evaluations/{docId} {
       allow read: if isAdmin();
       allow create: if request.auth != null;

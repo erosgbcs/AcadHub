@@ -57,6 +57,23 @@ function updateAuthUI() {
 
   document.getElementById('authError').classList.add('hidden');
 }
+async function saveQuickSummaryToLibrary() {
+  if (!lastQuickSummary || lastQuickSummary.length === 0) {
+    showNotification('No summary to save.', 'warning');
+    return;
+  }
+
+  const data = {
+    summary: lastQuickSummary,
+    flashcards: [],
+    quiz: {},
+    quality: null,
+    timestamp: new Date().toISOString()
+  };
+
+  const ok = await persistLibraryItem('Quick Summary ' + new Date().toLocaleDateString(), data);
+  if (ok) closeQuickSummarySheet();
+}
 function toggleAuthMode() {
   isSignUpMode = !isSignUpMode;
   updateAuthUI();
@@ -139,38 +156,6 @@ async function handleAuth() {
     // Restore button state (even if it failed)
     if (authBtn) authBtn.disabled = false;
     updateAuthUI(); // This function automatically resets the button text to "Login" or "Sign Up"
-  }
-}
-
-async function saveProfileDetails() {
-  if (!firebaseAvailable || !auth || !auth.currentUser || !db) {
-    showNotification('Please sign in to update your profile.', 'warning');
-    return;
-  }
-  const firstName = document.getElementById('profileFirstName')?.value.trim() || '';
-  const lastName = document.getElementById('profileLastName')?.value.trim() || '';
-  const institution = document.getElementById('profileInstitution')?.value.trim() || '';
-  const course = document.getElementById('profileCourse')?.value.trim() || '';
-  const status = document.getElementById('profileSaveStatus');
-  if (!firstName || !lastName || !institution || !course) {
-    if (status) status.textContent = 'Complete all profile fields before saving.';
-    showNotification('Please complete all profile fields.', 'warning');
-    return;
-  }
-  try {
-    const displayName = `${firstName} ${lastName}`.trim();
-    await db.collection('users').doc(auth.currentUser.uid).set({
-      firstName, lastName, institution, course, updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-    }, { merge: true });
-    if (auth.currentUser.updateProfile) await auth.currentUser.updateProfile({ displayName });
-    const profileButton = document.getElementById('profileButton');
-    if (profileButton) profileButton.title = `Logged in as ${displayName}`;
-    if (status) status.textContent = 'Profile saved successfully.';
-    showNotification('Profile updated successfully.', 'success');
-  } catch (error) {
-    console.error('Profile update failed:', error);
-    if (status) status.textContent = 'Could not save profile. Please try again.';
-    showNotification('Unable to update profile right now.', 'error');
   }
 }
 
@@ -314,18 +299,6 @@ renderHomeDashboard();
 const userDoc = await db.collection('users').doc(user.uid).get();
 if (userDoc.exists) {
   const userData = userDoc.data();
-  const profileFields = {
-    profileFirstName: userData.firstName || '',
-    profileLastName: userData.lastName || '',
-    profileInstitution: userData.institution || '',
-    profileCourse: userData.course || ''
-  };
-  Object.entries(profileFields).forEach(([id, value]) => {
-    const field = document.getElementById(id);
-    if (field) field.value = value;
-  });
-  const profileStatus = document.getElementById('profileSaveStatus');
-  if (profileStatus) profileStatus.textContent = user.email || 'Profile loaded';
   
   // NEW: Sync the credit balances
   updateCreditDisplay(userData.credits || 0);
@@ -356,11 +329,6 @@ if (userDoc.exists) {
         renderSavedList();
       }
     } else {
-      ['profileFirstName','profileLastName','profileInstitution','profileCourse'].forEach(id => {
-        const field = document.getElementById(id); if (field) field.value = '';
-      });
-      const profileStatus = document.getElementById('profileSaveStatus');
-      if (profileStatus) profileStatus.textContent = 'Sign in to manage your profile.';
       document.getElementById('userIcon').classList.remove('fa-user-check');
       document.getElementById('userIcon').classList.add('fa-user');
       document.getElementById('profileButton').title = 'Login / Sign Up';
@@ -848,6 +816,7 @@ renderThemePresets();
   updateSoundToggleUI();
   updateParticlesToggleUI();
   updateSavedCount();
+  initQuickSummaryListeners();
   loadTestHistory();
   restoreTestAttemptPrompt();
 
@@ -3031,6 +3000,10 @@ function updateUsageHintFromResponse(res) {
   // returns JSON only. So we read the stored header from a side channel.
   // Simpler: read a dedicated response header if apiCall exposes it.
   // Fallback: refresh from Firestore.
+  refreshUsageHint();
+}
+
+function updateUsageHintFromResponseFromSummary() {
   refreshUsageHint();
 }
 

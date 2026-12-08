@@ -726,6 +726,7 @@ async function persistLibraryItem(title, data) {
     id: generateId(),
     title,
     date: new Date().toISOString(),
+    visibility: 'private',
     data
   };
 
@@ -765,6 +766,7 @@ async function persistLibraryItemWithMeta(title, data, meta = {}) {
     date: new Date().toISOString(),
     author: meta.author || null,
     subject: meta.subject || null,
+    visibility: 'private',
     data,
   };
   
@@ -1987,6 +1989,9 @@ function renderSavedList() {
           ${masteryHTML}
         </div>
         <div class="flex items-center gap-1 shrink-0">
+          <button class="saved-visibility-btn ${item.visibility === 'public' ? 'is-public' : ''}" onclick="event.stopPropagation(); setSavedVisibility(${index}, '${item.visibility === 'public' ? 'private' : 'public'}')" title="${item.visibility === 'public' ? 'Make private' : 'Make public'}">
+            <i class="fa-solid ${item.visibility === 'public' ? 'fa-globe' : 'fa-lock'}"></i>${item.visibility === 'public' ? 'Public' : 'Private'}
+          </button>
           ${type === 'reviewer' ? `
             <button class="saved-extend-btn"
                     onclick="event.stopPropagation(); extendDeck(${index})"
@@ -2146,4 +2151,150 @@ function exitSavedView() {
   
   const qualityEl = document.getElementById('generationQuality');
   if (qualityEl) qualityEl.textContent = '';
+}
+
+
+
+// ============================================================
+// QUICK SUMMARIZE (Gemini)
+// ============================================================
+let previewDebounceTimer = null;
+
+async function requestSummaryOnly() {
+  const notes = document.getElementById('studyNotes').value.trim();
+  const selectedFiles = fileStore.reviewer;
+  const hasFile = selectedFiles.length > 0;
+
+  if (!notes && !hasFile) return null;
+
+  const formData = new FormData();
+  if (notes) formData.append('notes', notes);
+  selectedFiles.forEach(file => formData.append('file', file, file.name));
+
+  const result = await apiCall(API_ENDPOINTS.summary, { formData });
+  return Array.isArray(result.summary) ? result.summary : [];
+}
+
+function renderQuickSummaryList(summary, targetId) {
+  const list = document.getElementById(targetId);
+  if (!list) return;
+  list.innerHTML = '';
+
+  (summary || []).forEach((point, index) => {
+    const li = document.createElement('li');
+    if (targetId === 'quickSummaryList') {
+      li.className = 'bg-white/5 p-3 rounded-lg reveal-item';
+      li.innerHTML = `<span class="text-indigo-400 font-semibold mr-2">${index + 1}.</span>${point}`;
+    } else {
+      li.textContent = `• ${point}`;
+    }
+    list.appendChild(li);
+  });
+}
+
+async function quickSummarize() {
+  const notes = document.getElementById('studyNotes').value.trim();
+  const hasFile = fileStore.reviewer.length > 0;
+
+  if (!notes && !hasFile) {
+    showNotification('Please paste notes or upload a document first.', 'warning');
+    return;
+  }
+
+  // Gate AI summarize behind sign-in
+  requireAuth('Sign in to generate a quick summary.', () => {
+    runQuickSummarize();
+  });
+}
+
+async function runQuickSummarize() {
+  const notes = document.getElementById('studyNotes').value.trim();
+  const hasFile = fileStore.reviewer.length > 0;
+
+  if (!notes && !hasFile) {
+    showNotification('Please paste notes or upload a document first.', 'warning');
+    return;
+  }
+
+  openQuickSummarySheet();
+  document.getElementById('quickSummaryLoading').classList.remove('hidden');
+  document.getElementById('quickSummaryList').innerHTML = '';
+  document.getElementById('quickSummaryEmpty').classList.add('hidden');
+
+  try {
+    const summary = await requestSummaryOnly();
+    updateUsageHintFromResponseFromSummary();
+    renderQuickSummaryList(summary, 'quickSummaryList');
+
+    const saveBtn = document.getElementById('saveQuickSummaryBtn');
+
+    if (!summary || summary.length === 0) {
+      document.getElementById('quickSummaryEmpty').classList.remove('hidden');
+      lastQuickSummary = null;
+      saveBtn.classList.add('hidden');
+    } else {
+      renderQuickSummaryList(summary, 'previewSummaryList');
+      document.getElementById('previewSummaryBox').classList.remove('hidden');
+      lastQuickSummary = summary;
+      saveBtn.classList.remove('hidden');
+    }
+  } catch (err) {
+    console.error('Quick summarize error:', err);
+    showNotification(err.message || 'Error generating quick summary.', 'error');
+    closeQuickSummarySheet();
+  } finally {
+    document.getElementById('quickSummaryLoading').classList.add('hidden');
+  }
+}
+
+function openQuickSummarySheet() {
+  document.getElementById('quickSummarySheet').classList.remove('hidden');
+
+  // Animate sheet entrance
+  const sheet = document.getElementById('quickSummarySheet');
+  if (sheet) {
+    sheet.classList.add('animate-ios-pop-in');
+    setTimeout(() => sheet.classList.remove('animate-ios-pop-in'), 320);
+  }
+}
+
+function closeQuickSummarySheet() {
+  document.getElementById('quickSummarySheet').classList.add('hidden');
+}
+
+function closeQuickSummarySheetBackdrop(e) {
+  if (e.target.id === 'quickSummarySheet') closeQuickSummarySheet();
+}
+
+// ---- Auto live preview (debounced, no popup) ----
+function scheduleLivePreview() {
+  clearTimeout(previewDebounceTimer);
+  previewDebounceTimer = setTimeout(runLivePreview, 1200);
+}
+
+async function runLivePreview() {
+  const notes = document.getElementById('studyNotes').value.trim();
+  const hasFile = fileStore.reviewer.length > 0;
+
+  if (!notes && !hasFile) {
+    document.getElementById('previewSummaryBox').classList.add('hidden');
+    return;
+  }
+
+  try {
+    const summary = await requestSummaryOnly();
+    if (summary && summary.length > 0) {
+      renderQuickSummaryList(summary, 'previewSummaryList');
+      document.getElementById('previewSummaryBox').classList.remove('hidden');
+    }
+  } catch (err) {
+    console.error('Live preview error:', err);
+  }
+}
+
+function initQuickSummaryListeners() {
+  const notesEl = document.getElementById('studyNotes');
+  const fileEl = document.getElementById('fileInput');
+  if (notesEl) notesEl.addEventListener('input', scheduleLivePreview);
+  if (fileEl) fileEl.addEventListener('change', scheduleLivePreview);
 }

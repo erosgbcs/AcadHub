@@ -1,4 +1,4 @@
-const CACHE_NAME = 'acadhub-v292';
+const CACHE_NAME = 'acadhub-v193';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -7,6 +7,8 @@ const STATIC_ASSETS = [
   './icon-512.png',
   './apple-touch-icon.png',
   './style.css?v=4',
+  './social.css?v=1',
+  './social.js?v=1',
   './tailwind-build.css',
   './animations.js',
   './sounds.js',
