@@ -2825,7 +2825,8 @@ function getAllUserSubjects() {
   });
   
   // 2. Subjects from saved library items (only if not already listed above)
-  const saved = safeLocalStorageGet('acadhub_saved', []);
+  const savedRaw = safeLocalStorageGet('acadhub_saved', []);
+  const saved = Array.isArray(savedRaw) ? savedRaw : [];
   saved.forEach(item => {
     const s = item && item.subject;
     if (!s || !s.name) return;
