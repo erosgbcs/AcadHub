@@ -112,7 +112,10 @@ function requireAuth(reason, callback) {
     return false;
   }
   if (isUserSignedIn()) {
-    try { callback(); } catch (e) { console.error('Post-auth action failed:', e); }
+    try { callback(); } catch (e) {
+      console.error('Post-auth action failed:', e);
+      showNotification('Something went wrong: ' + ((e && e.message) || e), 'error');
+    }
     return true;
   }
   pendingAuthAction = typeof callback === 'function' ? callback : null;
@@ -2103,7 +2106,7 @@ let editingSubjectColor = SUBJECT_COLORS[0];
 
 function getNotes() { return safeLocalStorageGet('acadhub_notes', []); }
 function setNotes(notes) { safeLocalStorageSet('acadhub_notes', notes); }
-function getNoteSubjects() { return safeLocalStorageGet('acadhub_note_subjects', []); }
+function getNoteSubjects() { const v = safeLocalStorageGet('acadhub_note_subjects', []); return Array.isArray(v) ? v : []; }
 function setNoteSubjects(subs) { safeLocalStorageSet('acadhub_note_subjects', subs); }
 
 function getNoteSubject(id) {
