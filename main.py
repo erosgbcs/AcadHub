@@ -244,6 +244,45 @@ def keywords(text: str, limit: int = 20) -> list[str]:
     return [w for w, _ in counts.most_common(limit)]
 
 
+def normalize_materials(result: dict) -> dict:
+    """Coerce AI output into the shape the rest of the app expects, dropping junk."""
+    summary = result.get("summary")
+    if isinstance(summary, str):
+        summary = [summary]
+    result["summary"] = [str(s) for s in summary if s] if isinstance(summary, list) else []
+
+    cards = []
+    for c in (result.get("flashcards") if isinstance(result.get("flashcards"), list) else []):
+        if isinstance(c, dict):
+            term = c.get("term") or c.get("front") or c.get("question")
+            definition = c.get("definition") or c.get("back") or c.get("answer")
+            if term and definition:
+                cards.append({"term": str(term), "definition": str(definition)})
+        elif isinstance(c, str) and " - " in c:
+            term, definition = c.split(" - ", 1)
+            cards.append({"term": term.strip(), "definition": definition.strip()})
+    result["flashcards"] = cards
+
+    quiz = []
+    for q in (result.get("quiz") if isinstance(result.get("quiz"), list) else []):
+        if not isinstance(q, dict) or not q.get("question"):
+            continue
+        ans = q.get("answer", "")
+        if isinstance(ans, list):
+            ans = ", ".join(str(a) for a in ans)
+        item = {
+            "type": str(q.get("type", "")).lower().replace(" ", "").replace("_", ""),
+            "question": str(q["question"]),
+            "answer": str(ans) if not isinstance(ans, bool) else ("True" if ans else "False"),
+        }
+        opts = q.get("options")
+        if isinstance(opts, list):
+            item["options"] = [str(o) for o in opts]
+        quiz.append(item)
+    result["quiz"] = quiz
+    return result
+
+
 def assess_quality(materials: dict, source_text: str) -> dict:
     source = source_text.casefold()
     checks: list[bool] = []
@@ -557,11 +596,12 @@ async def generate_with_gemini(text: str, quiz_types: dict, flashcard_count: int
         gen = resp["candidates"][0]["content"]["parts"][0]["text"]
     except (KeyError, IndexError, TypeError) as exc:
         raise HTTPException(502, "Gemini returned no content.") from exc
-    result = parse_json_response(gen)
-    result.setdefault("summary", [])
-    result.setdefault("flashcards", [])
-    result.setdefault("quiz", [])
-    result["quality"] = assess_quality(result, text)
+    result = normalize_materials(parse_json_response(gen))
+    try:
+        result["quality"] = assess_quality(result, text)
+    except Exception as exc:
+        print(f"[quality] scoring failed: {exc}")
+        result["quality"] = {"score": 0, "basis": "unavailable"}
     result["_provider"] = "gemini"
     return result
 
@@ -634,11 +674,12 @@ async def generate_with_groq(text: str, quiz_types: dict, flashcard_count: int) 
         gen = resp["choices"][0]["message"]["content"]
     except (KeyError, IndexError, TypeError) as exc:
         raise HTTPException(502, "Groq returned no content.") from exc
-    result = parse_json_response(gen)
-    result.setdefault("summary", [])
-    result.setdefault("flashcards", [])
-    result.setdefault("quiz", [])
-    result["quality"] = assess_quality(result, text)
+    result = normalize_materials(parse_json_response(gen))
+    try:
+        result["quality"] = assess_quality(result, text)
+    except Exception as exc:
+        print(f"[quality] scoring failed: {exc}")
+        result["quality"] = {"score": 0, "basis": "unavailable"}
     result["_provider"] = "groq"
     return result
 
@@ -689,14 +730,15 @@ async def generate_with_ai(text: str, quiz_types: dict, flashcard_count: int) ->
     if GEMINI_API_KEY:
         try:
             return await generate_with_gemini(text, quiz_types, flashcard_count)
-        except HTTPException as exc:
-            errors.append(f"Gemini: {exc.detail}")
-            print(f"[fallback] Gemini failed → {exc.detail}")
+        except Exception as exc:
+            detail = getattr(exc, "detail", repr(exc))
+            errors.append(f"Gemini: {detail}")
+            print(f"[fallback] Gemini failed → {detail}")
     if GROQ_API_KEY:
         try:
             return await generate_with_groq(text, quiz_types, flashcard_count)
-        except HTTPException as exc:
-            errors.append(f"Grok: {exc.detail}")
+        except Exception as exc:
+            errors.append(f"Groq: {getattr(exc, 'detail', repr(exc))}")
     raise HTTPException(502, "All AI providers failed. " + " | ".join(errors) if errors else "No AI provider configured.")
 
 
