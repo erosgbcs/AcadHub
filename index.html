@@ -19,7 +19,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
   <!-- Custom CSS -->
-  <link rel="stylesheet" href="style.css?v=6" />
+  <link rel="stylesheet" href="style.css?v=7" />
 </head>
 <body>
 <!-- ===== SPLASH / LOADING SCREEN ===== -->
@@ -1414,34 +1414,39 @@
         </div>
       </div>
 
-      <div id="viewStudyChat" class="hidden space-y-4 sm:space-y-6">
-        <div class="glass-card">
-          <div class="flex items-start justify-between gap-3">
-            <div>
-              <h2 class="text-lg sm:text-xl font-bold mb-2"><i class="fa-solid fa-comments text-indigo-400 mr-2"></i>Ask AI</h2>
-              <p class="text-xs opacity-60">Answers prioritize relevant notes and indexed files from your subject library.</p>
-            </div>
-            <button id="libraryChatClearButton" type="button" onclick="clearLibraryChatHistory()" class="shrink-0 px-3 py-2 rounded-xl bg-white/5 hover:bg-rose-500/10 text-xs font-semibold border border-white/10 hover:border-rose-400/30 transition btn-hover" aria-label="Clear chat history" title="Clear chat history">
-              <i class="fa-solid fa-trash-can mr-1"></i><span>Clear</span>
-            </button>
+      <div id="viewStudyChat" class="hidden study-chat-view space-y-4 sm:space-y-6">
+        <section class="chat-hero glass-card">
+          <div class="chat-hero-orb" aria-hidden="true"><i class="fa-solid fa-sparkles"></i></div>
+          <div class="chat-hero-copy">
+            <div class="chat-eyebrow"><span class="chat-status-dot"></span> YOUR AI STUDY PARTNER</div>
+            <h2>Learn something <span>new today.</span></h2>
+            <p>Ask questions about your saved notes and study materials. Answers prioritize your library.</p>
           </div>
-          <p class="text-[11px] opacity-50 mt-2">Only matching excerpts are sent to the AI service. If your library has no relevant content, the reply will say so.</p>
-        </div>
-        <div id="libraryChatMessages" class="glass-card space-y-3 max-h-[55vh] overflow-y-auto chat-transcript" role="log" aria-live="polite" aria-relevant="additions text">
+          <button id="libraryChatClearButton" type="button" onclick="clearLibraryChatHistory()" class="chat-clear-button" aria-label="Clear chat history" title="Clear chat history">
+            <i class="fa-regular fa-trash-can"></i><span>Clear chat</span>
+          </button>
+        </section>
+        <div class="chat-context-note"><i class="fa-solid fa-shield-halved"></i><span>Only relevant excerpts from your library are sent to the AI service.</span></div>
+        <div id="libraryChatMessages" class="chat-transcript" role="log" aria-live="polite" aria-relevant="additions text">
           <div class="chat-welcome">
             <span class="chat-welcome-icon"><i class="fa-solid fa-sparkles"></i></span>
-            <div><p class="font-semibold">What would you like to learn?</p><p class="text-xs opacity-60 mt-1">Ask about a topic in your saved library, such as “What is science?”</p></div>
+            <div><p class="font-semibold">What would you like to learn?</p><p class="text-xs opacity-60 mt-1">Start with a question or try one of these prompts.</p></div>
+          </div>
+          <div class="chat-suggestions" aria-label="Suggested questions">
+            <button type="button" data-chat-prompt="Summarize my study notes"> <i class="fa-solid fa-list-check"></i> Summarize my notes</button>
+            <button type="button" data-chat-prompt="Explain the most important concepts in my library"> <i class="fa-solid fa-lightbulb"></i> Explain key concepts</button>
+            <button type="button" data-chat-prompt="Create a short quiz based on my saved materials"> <i class="fa-solid fa-circle-question"></i> Make me a quiz</button>
           </div>
         </div>
-        <form id="libraryChatForm" onsubmit="submitLibraryChat(event)" class="glass-card space-y-3">
-          <label for="libraryChatInput" class="block text-xs font-semibold">Your question</label>
-          <textarea id="libraryChatInput" rows="3" maxlength="1000" required placeholder="Ask about your saved information..." class="w-full text-sm resize-y"></textarea>
-          <div class="flex items-center justify-between gap-3">
-            <span class="text-[10px] opacity-50">Enter a question, then tap Ask</span>
-            <button id="libraryChatSubmit" type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold btn-hover">
-              <i class="fa-solid fa-paper-plane mr-2"></i>Ask
+        <form id="libraryChatForm" onsubmit="submitLibraryChat(event)" class="chat-composer">
+          <div class="chat-composer-inner">
+            <label class="sr-only" for="libraryChatInput">Your question</label>
+            <textarea id="libraryChatInput" rows="1" maxlength="1000" required placeholder="Message your study assistant…" aria-label="Message your study assistant"></textarea>
+            <button id="libraryChatSubmit" type="submit" class="chat-send-button" aria-label="Send message" title="Send message">
+              <i class="fa-solid fa-arrow-up"></i>
             </button>
           </div>
+          <div class="chat-composer-footer"><span><i class="fa-solid fa-book-open"></i> Grounded in your saved library</span><span><kbd>Enter</kbd> to send <span class="chat-footer-muted">·</span> <kbd>Shift + Enter</kbd> for new line</span></div>
         </form>
       </div>
 
@@ -2116,7 +2121,7 @@
   <script src="core.js?v=5"></script>
   <script src="study.js?v=4"></script>
   <script src="app.js?v=5"></script>
-  <script src="tools.js?v=5"></script>
+  <script src="tools.js?v=6"></script>
   <script src="tour.js"></script>
 <!-- PDF Parsing -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
