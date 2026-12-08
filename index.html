@@ -2138,6 +2138,18 @@
   <div id="profileManagementModal" class="profile-management-modal hidden fixed inset-0 z-[110] bg-black/70 backdrop-blur-sm p-3 sm:p-6 flex items-center justify-center overflow-y-auto" onclick="if(event.target===this)closeProfileManagement()">
     <div class="glass-card w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl p-5">
       <div class="flex items-center justify-between mb-5"><h2 class="text-base font-bold">Profile management</h2><button type="button" onclick="closeProfileManagement()" class="w-8 h-8 rounded-full bg-white/10" aria-label="Close profile management"><i class="fa-solid fa-xmark"></i></button></div>
+      <section id="profileAccountActions" class="mb-5 rounded-xl border border-white/10 bg-white/5 p-3">
+        <p class="text-[10px] uppercase tracking-wider font-bold opacity-50 mb-1">Signed-in account</p>
+        <p id="profileAccountEmail" class="text-sm font-semibold break-all mb-3">Loading account...</p>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="switchAccount()" class="py-2 px-3 rounded-lg bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 text-xs font-bold hover:bg-indigo-500/25 transition">
+            <i class="fa-solid fa-right-left mr-1"></i> Switch account
+          </button>
+          <button type="button" onclick="logoutFromProfile()" class="py-2 px-3 rounded-lg bg-rose-500/10 border border-rose-400/25 text-rose-300 text-xs font-bold hover:bg-rose-500/20 transition">
+            <i class="fa-solid fa-right-from-bracket mr-1"></i> Log out
+          </button>
+        </div>
+      </section>
       <form id="profileManagementForm" onsubmit="saveManagedProfile(event)" class="space-y-3">
         <div><label for="profileFirstName" class="block text-xs font-semibold mb-1">First name</label><input id="profileFirstName" name="firstName" maxlength="60" required class="w-full rounded-xl bg-white/5 border border-white/10 px-3 py-2 text-sm"></div>
         <div><label for="profileLastName" class="block text-xs font-semibold mb-1">Last name</label><input id="profileLastName" name="lastName" maxlength="60" class="w-full rounded-xl bg-white/5 border border-white/10 px-3 py-2 text-sm"></div>

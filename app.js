@@ -177,6 +177,27 @@ async function logout() {
   closeAuthModal();
   showNotification('Logged out successfully.', 'info');
 }
+
+// Log out from the profile panel and clear any modal overlay state.
+async function logoutFromProfile() {
+  if (typeof closeProfileManagement === 'function') closeProfileManagement();
+  await logout();
+}
+
+// Switch accounts by signing out, then returning directly to the login form.
+// The existing Sign Up toggle remains available from that form.
+async function switchAccount() {
+  if (typeof closeProfileManagement === 'function') closeProfileManagement();
+  await logout();
+  isSignUpMode = false;
+  const emailInput = document.getElementById('authEmail');
+  const passwordInput = document.getElementById('authPassword');
+  if (emailInput) emailInput.value = '';
+  if (passwordInput) passwordInput.value = '';
+  openAuthModal();
+  updateAuthUI();
+  showNotification('Signed out. Log in with another account or create a new one.', 'info');
+}
 async function migrateFirestoreData(user) {
   if (!firebaseAvailable || !db || !user) return;
   const collections = ['library'];

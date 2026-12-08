@@ -269,6 +269,8 @@ async function openAccountProfile() {
   if (!user) { if (typeof openAuthModal === 'function') openAuthModal(); return; }
   const modal = document.getElementById('profileManagementModal');
   if (!modal || !db) return;
+  const accountEmail = document.getElementById('profileAccountEmail');
+  if (accountEmail) accountEmail.textContent = user.email || 'Signed-in account';
   try {
     const snap = await db.collection('users').doc(user.uid).get();
     const data = snap.exists ? snap.data() : {};
