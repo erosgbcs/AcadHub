@@ -298,16 +298,23 @@ function renderPublicMaterialStudy() {
     progress.style.width = `${Math.round((i / Math.max(s.questions.length, 1)) * 100)}%`;
     let optionHtml = '';
     if (options.length) {
-      optionHtml = `<div class="public-study-quiz-options">${options.map((option, oi) => {
+      optionHtml = `<div class="public-study-quiz-options" role="group" aria-label="Answer choices">${options.map((option, oi) => {
         const correct = publicQuestionIsCorrect(q, oi, options);
-        const selected = chosen !== undefined && Number(chosen) === oi;
-        return `<button type="button" class="public-study-quiz-option ${chosen !== undefined && correct ? 'correct' : chosen !== undefined && selected ? 'incorrect' : ''}" ${chosen !== undefined ? 'disabled' : ''} onclick="answerPublicMaterialQuestion(${oi})"><b>${String.fromCharCode(65 + oi)}.</b> ${communityEsc(option)}</button>`;
+        // Each saved answer is an object containing the selected option and correctness.
+        const selected = chosen !== undefined && Number(chosen.option) === oi;
+        const stateClass = chosen === undefined ? '' : correct ? 'correct' : selected ? 'incorrect' : '';
+        const stateIcon = chosen === undefined ? '' : correct
+          ? '<i class="fa-solid fa-circle-check" aria-hidden="true"></i>'
+          : selected ? '<i class="fa-solid fa-circle-xmark" aria-hidden="true"></i>' : '';
+        return `<button type="button" class="public-study-quiz-option ${stateClass}" ${chosen !== undefined ? 'disabled aria-disabled="true"' : ''} ${selected ? 'aria-pressed="true"' : 'aria-pressed="false"'} onclick="answerPublicMaterialQuestion(${oi})"><span class="public-study-option-copy"><b>${String.fromCharCode(65 + oi)}.</b> ${communityEsc(option)}</span>${stateIcon}</button>`;
       }).join('')}</div>`;
     } else {
       const userAnswer = s.answers[i]?.text || '';
       optionHtml = `<form class="public-study-answer-form" onsubmit="submitPublicMaterialTextAnswer(event)"><input id="publicStudyTextAnswer" type="text" placeholder="Type your answer" value="${communityEsc(userAnswer)}" ${chosen !== undefined ? 'disabled' : ''} autocomplete="off"><button class="public-study-btn primary" type="submit" ${chosen !== undefined ? 'disabled' : ''}>Check answer</button></form>`;
     }
-    const feedback = chosen !== undefined ? `<div class="public-study-quiz-feedback ${s.answers[i]?.correct ? 'is-correct' : 'is-wrong'}">${s.answers[i]?.correct ? 'Correct!' : `Correct answer: ${communityEsc(publicCorrectAnswer(q, options))}`}</div>` : '';
+    const feedback = chosen !== undefined
+      ? `<div class="public-study-quiz-feedback ${s.answers[i]?.correct ? 'is-correct' : 'is-wrong'}" role="status" aria-live="polite"><span class="public-study-feedback-icon"><i class="fa-solid ${s.answers[i]?.correct ? 'fa-circle-check' : 'fa-circle-xmark'}" aria-hidden="true"></i></span><span><strong>${s.answers[i]?.correct ? 'Correct!' : 'Not quite — try the next one.'}</strong>${s.answers[i]?.correct ? '<small>Great job. You got it right.</small>' : `<small>Correct answer: ${communityEsc(publicCorrectAnswer(q, options))}</small>`}</span></div>`
+      : '';
     stage.innerHTML = `<div class="public-study-content public-study-quiz-content"><div class="public-study-label">${typeLabel}</div><h2 class="public-study-question">${communityEsc(prompt)}</h2>${optionHtml}${feedback}</div>`;
     actions.innerHTML = chosen !== undefined ? `<button class="public-study-btn primary full" onclick="nextPublicMaterialQuestion()">${i === s.questions.length - 1 ? 'See results' : 'Next question'} <i class="fa-solid fa-arrow-right"></i></button>` : `<span class="public-study-action-hint">Choose the best answer to continue</span>`;
     return;
@@ -325,17 +332,33 @@ function renderPublicMaterialStudy() {
   }
 }
 
+function publicQuestionCorrectIndex(q, options = []) {
+  const raw = q.correct ?? q.correctAnswer ?? q.answer;
+  if (typeof raw === 'number' || (typeof raw === 'string' && /^\\d+$/.test(raw.trim()))) {
+    const index = Number(raw);
+    if (Number.isInteger(index) && index >= 0 && index < options.length) return index;
+  }
+  if (typeof raw === 'string') {
+    const letter = raw.trim().match(/^([A-Z])(?:[.)])?$/i);
+    if (letter) {
+      const index = letter[1].toUpperCase().charCodeAt(0) - 65;
+      if (index >= 0 && index < options.length) return index;
+    }
+    const textIndex = options.findIndex(option => String(option).trim().toLowerCase() === raw.trim().toLowerCase());
+    if (textIndex >= 0) return textIndex;
+  }
+  return -1;
+}
 function publicQuestionIsCorrect(q, optionIndex, options) {
-  const correct = q.correct;
-  if (Number.isInteger(Number(correct)) && String(correct).trim() !== '' && Number(correct) >= 0 && Number(correct) < options.length) return Number(correct) === optionIndex;
-  return String(q.answer ?? correct ?? '').trim().toLowerCase() === String(options[optionIndex] ?? '').trim().toLowerCase();
+  const correctIndex = publicQuestionCorrectIndex(q, options);
+  if (correctIndex >= 0) return correctIndex === optionIndex;
+  const expected = String(q.answer ?? q.correctAnswer ?? q.correct ?? '').trim().toLowerCase();
+  return !!expected && expected === String(options[optionIndex] ?? '').trim().toLowerCase();
 }
 function publicCorrectAnswer(q, options = []) {
-  if (options.length) {
-    const index = Number(q.correct);
-    if (Number.isInteger(index) && index >= 0 && index < options.length) return `${String.fromCharCode(65 + index)}. ${options[index]}`;
-  }
-  return q.answer ?? 'Not provided';
+  const index = publicQuestionCorrectIndex(q, options);
+  if (index >= 0) return `${String.fromCharCode(65 + index)}. ${options[index]}`;
+  return q.answer ?? q.correctAnswer ?? 'Not provided';
 }
 function flipPublicMaterialCard() {
   const s = window.publicMaterialSession; if (!s || s.phase !== 'cards') return;
