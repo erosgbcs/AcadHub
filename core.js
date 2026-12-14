@@ -1367,6 +1367,28 @@ async function handleGenerate() {
   });
 }
 
+// ---- Client-side PDF text extraction (keeps large PDFs off the serverless upload path) ----
+const MAX_UPLOAD_BYTES = 4 * 1024 * 1024; // stay under Vercel's ~4.5 MB request-body cap
+const MAX_PDF_CHARS = 60000;              // plenty for study material; keeps AI prompt sane
+
+async function extractPdfTextForReviewer(file) {
+  const pdfjs = window.pdfjsLib;
+  if (!pdfjs) return '';
+  if (pdfjs.GlobalWorkerOptions && !pdfjs.GlobalWorkerOptions.workerSrc) {
+    pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  }
+  const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+  const pages = [];
+  let total = 0;
+  for (let n = 1; n <= doc.numPages && total < MAX_PDF_CHARS; n++) {
+    const page = await doc.getPage(n);
+    const content = await page.getTextContent();
+    const text = content.items.map(i => i.str || '').join(' ').replace(/\s+/g, ' ').trim();
+    if (text) { pages.push(text); total += text.length; }
+  }
+  return pages.join('\n\n').slice(0, MAX_PDF_CHARS).trim();
+}
+
 async function runGenerateWithMeta(meta = {}) {
   const submitBtn = document.getElementById('submitBtn');
   const btnContent = document.getElementById('btnContent');
@@ -1406,10 +1428,37 @@ async function runGenerateWithMeta(meta = {}) {
   
   try {
     const formData = new FormData();
-    if (notes) formData.append('notes', notes);
+    let combinedNotes = notes;
+    const filesToUpload = [];
     if (hasFile) {
-      selectedFiles.forEach(f => formData.append('file', f, f.name));
+      // PDFs are read in the browser (pdf.js) and sent as plain text. Uploading the raw
+      // PDF to the serverless backend is what fails on larger files (request rejected
+      // before it reaches the API). Only scanned/unreadable PDFs and other file types
+      // are still uploaded as files.
+      for (const f of selectedFiles) {
+        if (f.name.toLowerCase().endsWith('.pdf')) {
+          let pdfText = '';
+          try {
+            pdfText = await extractPdfTextForReviewer(f);
+          } catch (pdfErr) {
+            console.warn('Client-side PDF read failed, will upload instead:', f.name, pdfErr);
+          }
+          if (pdfText) {
+            combinedNotes += (combinedNotes ? '\n\n' : '') + `--- ${f.name} ---\n` + pdfText;
+            continue;
+          }
+        }
+        filesToUpload.push(f);
+      }
     }
+    if (combinedNotes) formData.append('notes', combinedNotes);
+
+    // Keep the upload under the serverless request-body limit (~4.5 MB on Vercel)
+    const uploadBytes = filesToUpload.reduce((sum, f) => sum + f.size, 0);
+    if (uploadBytes > MAX_UPLOAD_BYTES) {
+      throw new Error('These files are too large to upload (max ~4 MB). Try a smaller file, fewer files, or paste the text into the notes box.');
+    }
+    filesToUpload.forEach(f => formData.append('file', f, f.name));
     
     const quizTypes = {
       truefalse: document.getElementById('useTrueFalse').checked ? parseInt(document.getElementById('numTrueFalse').value) || 0 : 0,
