@@ -19,7 +19,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
   <!-- Custom CSS -->
-  <link rel="stylesheet" href="style.css?v=13" />
+  <link rel="stylesheet" href="style.css?v=14" />
   <link rel="stylesheet" href="social.css?v=2" />
 </head>
 <body>
@@ -902,10 +902,16 @@
     <div class="rq-section-head">
       <span class="rq-section-icon rq-ic-teal"><i class="fa-solid fa-circle-question"></i></span>
       <div class="rq-section-title"><h3>Practice quiz</h3><p>Test yourself on this material</p></div>
-      <button id="mcqStudyBtn" class="rq-btn rq-btn-soft hidden" onclick="openMcqStudyMode()">
-        <i class="fa-solid fa-graduation-cap"></i><span>Study MCQs (<span id="mcqStudyCount">0</span>)</span>
-      </button>
     </div>
+    <button id="mcqStudyBtn" type="button" class="mcq-cta hidden" onclick="openMcqStudyMode()">
+      <span class="mcq-cta-icon"><i class="fa-solid fa-bolt"></i></span>
+      <span class="mcq-cta-body">
+        <span id="mcqCtaBadge" class="mcq-cta-badge"><i class="fa-solid fa-bolt"></i> Recommended</span>
+        <span id="mcqCtaTitle" class="mcq-cta-title">Start now?</span>
+        <span id="mcqCtaSub" class="mcq-cta-sub">Drill all <span id="mcqStudyCount">0</span> questions, shuffled. Tap here to begin.</span>
+      </span>
+      <span class="mcq-cta-go"><i class="fa-solid fa-arrow-right"></i></span>
+    </button>
     <div id="quizFilters" class="rq-chips"></div>
     <div id="quizScore" class="rq-score hidden"></div>
     <div id="quizContainer" class="rq-quiz-list"></div>
@@ -1094,9 +1100,12 @@
 
     <div class="flex-1 overflow-y-auto p-4 sm:p-6">
       <div class="max-w-lg mx-auto space-y-4">
-        <span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-teal-500/15 text-teal-300 border border-teal-500/30">
-          Multiple Choice
-        </span>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-teal-500/15 text-teal-300 border border-teal-500/30">
+            Multiple Choice
+          </span>
+          <span id="mcqRetryTag" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide bg-amber-500/15 text-amber-300 border border-amber-500/30"></span>
+        </div>
 
         <p id="mcqQuestion" class="text-lg sm:text-xl font-bold leading-tight"></p>
 
@@ -1125,6 +1134,8 @@
       <p id="mcqSummaryScore" class="text-4xl font-bold text-indigo-400 leading-none">0%</p>
       <p class="text-xs opacity-60 mt-1">Final score</p>
     </div>
+
+    <p id="mcqInsight" class="hidden text-xs leading-relaxed text-left px-3 py-2.5 mb-4 rounded-xl bg-indigo-500/10 border border-indigo-500/25 text-indigo-200"></p>
 
     <div class="space-y-2 mb-6">
       <div class="flex items-center justify-between px-4 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
@@ -2153,9 +2164,9 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="sounds.js"></script>
   <script src="particles.js"></script>
-  <script src="core.js?v=10"></script>
-  <script src="study.js?v=7"></script>
-  <script src="app.js?v=6"></script>
+  <script src="core.js?v=11"></script>
+  <script src="study.js?v=8"></script>
+  <script src="app.js?v=7"></script>
   <script src="social.js?v=3"></script>
   <script src="tools.js?v=8"></script>
   <script src="tour.js?v=2"></script>

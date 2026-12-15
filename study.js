@@ -607,6 +607,10 @@ function renderQuiz(quiz) {
   (quiz.multipleChoice || []).forEach(q => allQuizItems.push({ type: 'mcq', data: q, num: ++questionNumber }));
   (quiz.enumeration || []).forEach(q => allQuizItems.push({ type: 'enum', data: q, num: ++questionNumber }));
 
+  // Auto-shuffle: fresh random order every time the quiz is shown, then renumber
+  allQuizItems = shuffleArray(allQuizItems);
+  allQuizItems.forEach((item, i) => { item.num = i + 1; });
+
   quizOffset = 0;
   quizFilter = 'all';
   quizStats = { total: allQuizItems.filter(i => i.type === 'tf' || i.type === 'mcq').length, answered: 0, correct: 0 };
@@ -743,7 +747,16 @@ function checkMCQAnswer(btn, correctIndex, userIndex) {
     if (index === correctIndex) b.classList.add('correct');
     else if (index === userIndex) b.classList.add('wrong');
   });
-  recordQuizAnswer(userIndex === correctIndex);
+  const isCorrect = userIndex === correctIndex;
+  // Feed the long-term miss bank so wrong answers resurface in MCQ study
+  try {
+    const qEl = btn.closest('.rq-q') && btn.closest('.rq-q').querySelector('.rq-q-text');
+    if (qEl && typeof recordMcqBankResult === 'function') {
+      recordMcqBankResult(mcqKeyFor(qEl.textContent), isCorrect);
+      if (typeof updateMcqCta === 'function') updateMcqCta();
+    }
+  } catch (e) { /* non-critical */ }
+  recordQuizAnswer(isCorrect);
 }
 
 function revealAnswer(btn) {

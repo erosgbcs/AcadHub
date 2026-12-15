@@ -5692,3 +5692,45 @@ html.light .tour-spotlight.tour-spot-none { box-shadow: 0 0 0 9999px rgba(15, 23
 .tour-btn:focus-visible { outline: 2px solid var(--accent, #6366f1); outline-offset: 2px; }
 .tour-body { opacity: .85; font-size: .85rem; }
 @media (prefers-reduced-motion: reduce) { .tour-tooltip.tour-enter, .tour-tooltip.tour-nudge { animation: none; } }
+
+
+/* ============================================================ */
+/* MCQ "START NOW" CTA + lock-in                                */
+/* ============================================================ */
+.mcq-cta {
+  display: flex; align-items: center; gap: .85rem; width: 100%; text-align: left;
+  margin: 0 0 .9rem; padding: .9rem 1rem; border-radius: 1.1rem; border: 1px solid rgba(255,255,255,.18);
+  color: #fff; cursor: pointer; position: relative; overflow: hidden;
+  background: linear-gradient(135deg, #6366f1 0%, #7c3aed 100%);
+  box-shadow: 0 10px 24px -10px rgba(99,102,241,.75);
+  transition: transform .15s, box-shadow .2s;
+  -webkit-tap-highlight-color: transparent;
+}
+.mcq-cta.hidden { display: none !important; }
+.mcq-cta:hover { box-shadow: 0 14px 28px -10px rgba(99,102,241,.9); }
+.mcq-cta:active { transform: scale(.98); }
+.mcq-cta-icon {
+  flex: none; width: 2.6rem; height: 2.6rem; border-radius: .85rem; display: grid; place-items: center;
+  font-size: 1.05rem; background: rgba(255,255,255,.2); animation: mcqCtaPulse 2.2s ease-in-out infinite;
+}
+.mcq-cta-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: .15rem; }
+.mcq-cta-badge {
+  align-self: flex-start; font-size: .6rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+  padding: .12rem .5rem; border-radius: 999px; background: rgba(255,255,255,.22);
+}
+.mcq-cta-title { font-size: 1rem; font-weight: 800; line-height: 1.25; }
+.mcq-cta-sub { font-size: .74rem; line-height: 1.4; opacity: .9; }
+.mcq-cta-go { flex: none; font-size: 1rem; opacity: .9; }
+@keyframes mcqCtaPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255,255,255,.35); }
+  50%      { box-shadow: 0 0 0 8px rgba(255,255,255,0); }
+}
+@media (prefers-reduced-motion: reduce) { .mcq-cta-icon { animation: none; } }
+
+/* after a wrong answer: the right option invites a tap */
+.mcq-study-option.mcq-lockin { cursor: pointer !important; animation: mcqLockPulse 1.4s ease-in-out infinite; }
+@keyframes mcqLockPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(16,185,129,.45); }
+  50%      { box-shadow: 0 0 0 6px rgba(16,185,129,0); }
+}
+@media (prefers-reduced-motion: reduce) { .mcq-study-option.mcq-lockin { animation: none; } }

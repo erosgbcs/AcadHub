@@ -2192,11 +2192,10 @@ function updateResultsNavCounts() {
 
   // MCQ Study button visibility + count
   const mcqBtn = document.getElementById('mcqStudyBtn');
-  const mcqCountEl = document.getElementById('mcqStudyCount');
-  if (mcqBtn && mcqCountEl) {
+  if (mcqBtn) {
     const mcqCount = currentResults?.quiz?.multipleChoice?.length || 0;
-    mcqCountEl.textContent = mcqCount;
     mcqBtn.classList.toggle('hidden', mcqCount === 0);
+    if (typeof updateMcqCta === 'function') updateMcqCta();
   }
 }
 

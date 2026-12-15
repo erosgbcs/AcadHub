@@ -1388,8 +1388,71 @@ let mcqQueue = [];
 let mcqOriginalQueue = [];
 let mcqIndex = 0;
 let mcqAnswered = false;
-let mcqSessionStats = { correct: 0, wrong: 0 };
+let mcqCanAdvance = false;          // false while the learner must "lock in" the right answer
+let mcqSessionStats = { correct: 0, wrong: 0 };   // first attempts only
+let mcqSessionMissed = new Set();   // keys missed this session (drives "Review missed")
+let mcqSeen = new Set();            // keys already attempted this session
+let mcqUniqueTotal = 0;
 let mcqKbBound = false;
+
+// ------------------------------------------------------------
+// MISS BANK  (psychology: spacing effect + retrieval practice)
+//  - A wrong answer is saved and comes back FIRST next session.
+//  - It re-appears a few cards later in the same session.
+//  - It leaves the bank only after being answered correctly on
+//    2 separate occasions (>= 6h apart), so it's truly learned.
+// ------------------------------------------------------------
+const MCQ_BANK_KEY = 'acadhub_mcq_bank';
+const MCQ_MASTER_STREAK = 2;
+const MCQ_GAP_MS = 6 * 60 * 60 * 1000;     // min gap for a "separate occasion"
+const MCQ_NEXT_DUE_MS = 24 * 60 * 60 * 1000;
+const MCQ_RETRY_GAP = 4;                    // cards later a missed question returns
+const MCQ_MAX_RETRIES = 3;
+
+function mcqKeyFor(text) {
+  return 'mcq:' + String(text || '').trim().toLowerCase();
+}
+function getMcqBank() { return safeLocalStorageGet(MCQ_BANK_KEY, {}) || {}; }
+function setMcqBank(b) { safeLocalStorageSet(MCQ_BANK_KEY, b); }
+
+function recordMcqBankResult(key, isCorrect) {
+  const bank = getMcqBank();
+  const now = Date.now();
+  const e = bank[key];
+  if (!isCorrect) {
+    bank[key] = { misses: ((e && e.misses) || 0) + 1, streak: 0, last: now, due: now };
+  } else if (e && now - (e.last || 0) >= MCQ_GAP_MS) {
+    e.streak = (e.streak || 0) + 1;
+    e.last = now;
+    if (e.streak >= MCQ_MASTER_STREAK) delete bank[key];
+    else e.due = now + MCQ_NEXT_DUE_MS;
+  }
+  setMcqBank(bank);
+}
+
+function mcqDueKeys() {
+  const bank = getMcqBank();
+  const now = Date.now();
+  return new Set(buildMcqQueue().map(q => q.key).filter(k => bank[k] && bank[k].due <= now));
+}
+
+// "Start now?" call-to-action on the Practice quiz card
+function updateMcqCta() {
+  const btn = document.getElementById('mcqStudyBtn');
+  if (!btn) return;
+  const total = (currentResults && currentResults.quiz && currentResults.quiz.multipleChoice || []).length;
+  const due = total ? mcqDueKeys().size : 0;
+  const set = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+  if (due > 0) {
+    set('mcqCtaBadge', '<i class="fa-solid fa-brain"></i> Recommended');
+    set('mcqCtaTitle', `Start now — ${due} to review first`);
+    set('mcqCtaSub', `You missed ${due === 1 ? 'this one' : 'these'} before. Retrying ${due === 1 ? 'it' : 'them'} now is what makes memory stick.`);
+  } else {
+    set('mcqCtaBadge', '<i class="fa-solid fa-bolt"></i> Recommended');
+    set('mcqCtaTitle', 'Start now?');
+    set('mcqCtaSub', `Drill all <span id="mcqStudyCount">${total}</span> questions, shuffled. Tap here to begin. Wrong answers come back until you know them.`);
+  }
+}
 
 function buildMcqQueue() {
   const quiz = (currentResults && currentResults.quiz) || {};
@@ -1398,8 +1461,27 @@ function buildMcqQueue() {
     question: q.question,
     options: q.options || [],
     correct: q.correct,
-    key: 'mcq:' + String(q.question || '').trim().toLowerCase()
+    key: mcqKeyFor(q.question)
   }));
+}
+
+// Auto-shuffle; previously-missed (due) questions are placed first.
+function orderMcqPool(pool) {
+  const due = mcqDueKeys();
+  const first = shuffleArray(pool.filter(q => due.has(q.key)));
+  const rest = shuffleArray(pool.filter(q => !due.has(q.key)));
+  return first.concat(rest);
+}
+
+function resetMcqSession(queue) {
+  mcqQueue = queue.map(q => ({ ...q, retries: 0, isRetry: false }));
+  mcqIndex = 0;
+  mcqAnswered = false;
+  mcqCanAdvance = false;
+  mcqSessionStats = { correct: 0, wrong: 0 };
+  mcqSessionMissed = new Set();
+  mcqSeen = new Set();
+  mcqUniqueTotal = queue.length;
 }
 
 function openMcqStudyMode() {
@@ -1409,11 +1491,8 @@ function openMcqStudyMode() {
     return;
   }
 
-  mcqQueue = pool;
   mcqOriginalQueue = [...pool];
-  mcqIndex = 0;
-  mcqAnswered = false;
-  mcqSessionStats = { correct: 0, wrong: 0 };
+  resetMcqSession(orderMcqPool(pool));
 
   document.getElementById('mcqStudyOverlay').classList.remove('hidden');
   document.getElementById('mcqCompleteOverlay').classList.add('hidden');
@@ -1427,6 +1506,7 @@ function exitMcqStudyMode() {
   document.getElementById('mcqStudyOverlay').classList.add('hidden');
   document.getElementById('mcqCompleteOverlay').classList.add('hidden');
   document.body.style.overflow = '';
+  updateMcqCta();
 }
 
 function renderMcqCard() {
@@ -1437,11 +1517,27 @@ function renderMcqCard() {
 
   const item = mcqQueue[mcqIndex];
 
-  document.getElementById('mcqCurrent').textContent = mcqIndex + 1;
-  document.getElementById('mcqTotal').textContent = mcqQueue.length;
+  const seenCount = mcqSeen.size;
+  document.getElementById('mcqCurrent').textContent = item.isRetry ? seenCount : Math.min(seenCount + 1, mcqUniqueTotal);
+  document.getElementById('mcqTotal').textContent = mcqUniqueTotal;
 
-  const pct = Math.round((mcqIndex / mcqQueue.length) * 100);
+  const pct = Math.round((seenCount / mcqUniqueTotal) * 100);
   document.getElementById('mcqProgressFill').style.width = pct + '%';
+
+  // Badge: retry (same session) or due from an earlier session
+  const tag = document.getElementById('mcqRetryTag');
+  if (tag) {
+    const wasMissedBefore = !item.isRetry && !!getMcqBank()[item.key];
+    if (item.isRetry) {
+      tag.innerHTML = '<i class="fa-solid fa-rotate-right"></i> Second chance — you\'ve got this';
+      tag.classList.remove('hidden');
+    } else if (wasMissedBefore) {
+      tag.innerHTML = '<i class="fa-solid fa-brain"></i> Review — you missed this before';
+      tag.classList.remove('hidden');
+    } else {
+      tag.classList.add('hidden');
+    }
+  }
 
   document.getElementById('mcqQuestion').textContent = item.question;
 
@@ -1460,67 +1556,123 @@ function renderMcqCard() {
 
   document.getElementById('mcqFeedback').classList.add('hidden');
   mcqAnswered = false;
+  mcqCanAdvance = false;
 }
 
 function selectMcqOption(index) {
-  if (mcqAnswered) return;
+  if (mcqAnswered) {
+    // After a miss, tapping the correct option "locks it in"
+    const cur = mcqQueue[mcqIndex];
+    if (!mcqCanAdvance && cur && index === cur.correct) lockInMcqAnswer();
+    return;
+  }
   mcqAnswered = true;
 
   const item = mcqQueue[mcqIndex];
   const buttons = document.querySelectorAll('#mcqOptions .mcq-study-option');
+  const isCorrect = index === item.correct;
+  const firstAttempt = !mcqSeen.has(item.key);
 
   buttons.forEach((btn, i) => {
-    btn.disabled = true;
-    btn.style.cursor = 'default';
     if (i === item.correct) {
       btn.classList.add('mcq-correct');
-    } else if (i === index && index !== item.correct) {
+    } else if (i === index) {
       btn.classList.add('mcq-wrong');
     } else {
       btn.classList.add('opacity-40');
     }
+    // Wrong answer: keep ONLY the right option tappable ("lock it in")
+    if (isCorrect || i !== item.correct) {
+      btn.disabled = true;
+      btn.style.cursor = 'default';
+    } else {
+      btn.classList.add('mcq-lockin');
+    }
   });
 
-  const isCorrect = index === item.correct;
-  if (isCorrect) mcqSessionStats.correct++;
-  else mcqSessionStats.wrong++;
+  if (firstAttempt) {
+    mcqSeen.add(item.key);
+    if (isCorrect) mcqSessionStats.correct++;
+    else mcqSessionStats.wrong++;
+    // Only the first attempt of a question feeds the long-term miss bank
+    recordMcqBankResult(item.key, isCorrect);
+  }
+
+  if (!isCorrect) {
+    mcqSessionMissed.add(item.key);
+    // Spacing effect: bring it back a few cards later (capped)
+    if ((item.retries || 0) < MCQ_MAX_RETRIES) {
+      const pos = Math.min(mcqIndex + 1 + MCQ_RETRY_GAP, mcqQueue.length);
+      mcqQueue.splice(pos, 0, { ...item, retries: (item.retries || 0) + 1, isRetry: true });
+    }
+  }
 
   // Persist rating so browse-mode flashcards show a badge
-  const ratings = safeLocalStorageGet('acadhub_flashcard_ratings', {});
-  ratings[item.key] = isCorrect ? 'easy' : 'forgot';
-  safeLocalStorageSet('acadhub_flashcard_ratings', ratings);
+  if (firstAttempt) {
+    const ratings = safeLocalStorageGet('acadhub_flashcard_ratings', {});
+    ratings[item.key] = isCorrect ? 'easy' : 'forgot';
+    safeLocalStorageSet('acadhub_flashcard_ratings', ratings);
+    // XP: +2 per question
+    addXp(XP_REWARDS.recallItem, { silent: true });
+  }
 
-  // XP: +2 per question
-  addXp(XP_REWARDS.recallItem, { silent: true });
-
-  // Feedback block
   const feedback = document.getElementById('mcqFeedback');
   const msg = document.getElementById('mcqFeedbackMsg');
+  const nextBtn = document.getElementById('mcqNextBtn');
+
   if (isCorrect) {
     msg.className = 'p-3 rounded-xl text-sm bg-emerald-500/10 border border-emerald-500/30 text-emerald-300';
-    msg.innerHTML = '<i class="fa-solid fa-circle-check mr-2"></i>Correct!';
+    msg.innerHTML = item.isRetry
+      ? '<i class="fa-solid fa-circle-check mr-2"></i>Correct — you fixed it! That\'s how memory is built.'
+      : '<i class="fa-solid fa-circle-check mr-2"></i>Correct!';
+    mcqCanAdvance = true;
+    if (nextBtn) nextBtn.classList.remove('hidden');
   } else {
+    const letter = String.fromCharCode(65 + item.correct);
     msg.className = 'p-3 rounded-xl text-sm bg-rose-500/10 border border-rose-500/30 text-rose-300';
-    const correctText = item.options[item.correct] || '';
-    msg.innerHTML = `<i class="fa-solid fa-circle-xmark mr-2"></i>Not quite. Correct answer: <strong>${String.fromCharCode(65 + item.correct)}. ${correctText}</strong>`;
+    msg.innerHTML = `<i class="fa-solid fa-circle-xmark mr-2"></i>Not quite. Mistakes are where learning happens.<br>` +
+      `<span class="block mt-1">Tap <strong>${letter}. ${item.options[item.correct] || ''}</strong> to lock it in. This question will come back shortly.</span>`;
+    mcqCanAdvance = false;
+    if (nextBtn) nextBtn.classList.add('hidden');
   }
   feedback.classList.remove('hidden');
+  updateMcqNextLabel();
 
-  // Play correct/wrong sound
   SoundEngine.play(isCorrect ? 'success' : 'error');
+}
+
+// Learner re-selects the correct answer after a miss (error-correction / generation effect)
+function lockInMcqAnswer() {
+  if (!mcqAnswered || mcqCanAdvance) return;
+  const item = mcqQueue[mcqIndex];
+  mcqCanAdvance = true;
+
+  const btns = document.querySelectorAll('#mcqOptions .mcq-study-option');
+  btns.forEach(b => { b.disabled = true; b.style.cursor = 'default'; b.classList.remove('mcq-lockin'); });
+
+  const msg = document.getElementById('mcqFeedbackMsg');
+  msg.className = 'p-3 rounded-xl text-sm bg-emerald-500/10 border border-emerald-500/30 text-emerald-300';
+  msg.innerHTML = `<i class="fa-solid fa-lock mr-2"></i>Locked in: <strong>${String.fromCharCode(65 + item.correct)}. ${item.options[item.correct] || ''}</strong>. We'll ask it again soon.`;
 
   const nextBtn = document.getElementById('mcqNextBtn');
-  if (nextBtn) {
-    nextBtn.innerHTML = (mcqIndex === mcqQueue.length - 1)
-      ? '<i class="fa-solid fa-flag-checkered mr-2"></i>Finish'
-      : 'Next Question <i class="fa-solid fa-arrow-right ml-2"></i>';
-  }
+  if (nextBtn) nextBtn.classList.remove('hidden');
+  updateMcqNextLabel();
+  SoundEngine.play('success');
+}
+
+function updateMcqNextLabel() {
+  const nextBtn = document.getElementById('mcqNextBtn');
+  if (!nextBtn) return;
+  nextBtn.innerHTML = (mcqIndex === mcqQueue.length - 1)
+    ? '<i class="fa-solid fa-flag-checkered mr-2"></i>Finish'
+    : 'Next Question <i class="fa-solid fa-arrow-right ml-2"></i>';
 }
 
 function nextMcqCard() {
-  if (!mcqAnswered) return;
+  if (!mcqAnswered || !mcqCanAdvance) return;
   mcqIndex++;
   mcqAnswered = false;
+  mcqCanAdvance = false;
   if (mcqIndex >= mcqQueue.length) {
     showMcqComplete();
   } else {
@@ -1535,40 +1687,50 @@ function showMcqComplete() {
   document.getElementById('mcqSummaryCorrect').textContent = mcqSessionStats.correct;
   document.getElementById('mcqSummaryWrong').textContent = mcqSessionStats.wrong;
   document.getElementById('mcqSummaryScore').textContent = pct + '%';
-  document.getElementById('mcqMissedCount').textContent = mcqSessionStats.wrong;
+  document.getElementById('mcqMissedCount').textContent = mcqSessionMissed.size;
 
   const reviewBtn = document.getElementById('mcqReviewWrongBtn');
-  if (reviewBtn) reviewBtn.style.display = mcqSessionStats.wrong > 0 ? 'block' : 'none';
+  if (reviewBtn) reviewBtn.style.display = mcqSessionMissed.size > 0 ? 'block' : 'none';
+
+  const insight = document.getElementById('mcqInsight');
+  if (insight) {
+    const bankSize = Object.keys(getMcqBank()).filter(k => mcqOriginalQueue.some(q => q.key === k)).length;
+    if (mcqSessionMissed.size > 0) {
+      insight.innerHTML = `<i class="fa-solid fa-brain mr-1"></i><strong>${mcqSessionMissed.size}</strong> missed question${mcqSessionMissed.size === 1 ? '' : 's'} saved. They'll show up first next time. Spaced retries are the fastest way to remember them.`;
+      insight.classList.remove('hidden');
+    } else if (bankSize > 0) {
+      insight.innerHTML = `<i class="fa-solid fa-seedling mr-1"></i>Great round! <strong>${bankSize}</strong> earlier miss${bankSize === 1 ? '' : 'es'} will return later for one more check before they count as learned.`;
+      insight.classList.remove('hidden');
+    } else {
+      insight.classList.add('hidden');
+    }
+  }
 
   // Session XP bonus
   if (total > 0) addXp(XP_REWARDS.recallSession);
 
   document.getElementById('mcqStudyOverlay').classList.add('hidden');
   document.getElementById('mcqCompleteOverlay').classList.remove('hidden');
+  updateMcqCta();
 }
 
 function restartMcqSession() {
-  mcqQueue = [...mcqOriginalQueue];
-  mcqIndex = 0;
-  mcqAnswered = false;
-  mcqSessionStats = { correct: 0, wrong: 0 };
+  // Fresh shuffle every time
+  resetMcqSession(orderMcqPool(mcqOriginalQueue));
   document.getElementById('mcqCompleteOverlay').classList.add('hidden');
   document.getElementById('mcqStudyOverlay').classList.remove('hidden');
   renderMcqCard();
 }
 
 function mcqReviewWrong() {
-  const ratings = safeLocalStorageGet('acadhub_flashcard_ratings', {});
-  mcqQueue = mcqOriginalQueue.filter(item => ratings[item.key] === 'forgot');
+  const missed = mcqOriginalQueue.filter(item => mcqSessionMissed.has(item.key));
 
-  if (!mcqQueue.length) {
+  if (!missed.length) {
     showNotification('No missed questions to review.', 'info');
     return;
   }
 
-  mcqIndex = 0;
-  mcqAnswered = false;
-  mcqSessionStats = { correct: 0, wrong: 0 };
+  resetMcqSession(shuffleArray(missed));
   document.getElementById('mcqCompleteOverlay').classList.add('hidden');
   document.getElementById('mcqStudyOverlay').classList.remove('hidden');
   renderMcqCard();
@@ -1584,21 +1746,21 @@ function bindMcqKeyboard() {
 
     if (e.key === 'Escape') { exitMcqStudyMode(); return; }
 
+    const item = mcqQueue[mcqIndex];
+    const letterIdx = (e.key.length === 1 && /[a-z]/i.test(e.key))
+      ? e.key.toUpperCase().charCodeAt(0) - 65 : -1;
+
     if (!mcqAnswered) {
-      // A/B/C/D to select (only single-character letter keys)
-      if (e.key.length === 1 && /[a-z]/i.test(e.key)) {
-        const idx = e.key.toUpperCase().charCodeAt(0) - 65;
-        const item = mcqQueue[mcqIndex];
-        if (item && idx >= 0 && idx < item.options.length) {
-          selectMcqOption(idx);
-        }
-      }
+      if (item && letterIdx >= 0 && letterIdx < item.options.length) selectMcqOption(letterIdx);
+    } else if (!mcqCanAdvance) {
+      if (item && letterIdx === item.correct) lockInMcqAnswer();
     } else if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       nextMcqCard();
     }
   });
 }
+
 // ============================================================
 // OFFLINE / ONLINE DETECTION
 // ============================================================
