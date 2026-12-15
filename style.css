@@ -4943,13 +4943,8 @@ body.tour-active {
 .tour-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.62);
+  background: transparent;   /* dimming is drawn by the spotlight's shadow so the target stays bright */
   pointer-events: auto;
-  animation: tourFadeIn 0.25s ease-out;
-}
-
-html.light .tour-overlay {
-  background: rgba(15, 23, 42, 0.55);
 }
 
 .tour-spotlight {
@@ -4957,7 +4952,7 @@ html.light .tour-overlay {
   pointer-events: none;
   border-radius: 12px;
   box-shadow:
-    0 0 0 9999px rgba(0, 0, 0, 0),
+    0 0 0 9999px rgba(0, 0, 0, 0.66),
     0 0 0 3px var(--accent, #6366f1),
     0 0 30px rgba(99, 102, 241, 0.45);
   transition: top 0.28s cubic-bezier(0.2, 0.9, 0.3, 1),
@@ -4969,7 +4964,7 @@ html.light .tour-overlay {
 
 html.light .tour-spotlight {
   box-shadow:
-    0 0 0 9999px rgba(15, 23, 42, 0),
+    0 0 0 9999px rgba(15, 23, 42, 0.58),
     0 0 0 3px var(--accent, #6366f1),
     0 0 30px rgba(99, 102, 241, 0.35);
 }
@@ -5144,9 +5139,7 @@ html.light .tour-btn-prev:hover:not(:disabled) {
   }
 }
 
-body.tour-active #tabContainer {
-  z-index: 10000;
-}
+
 
 /* ============================================================ */
 /* SETTINGS TOGGLES FIX (LIGHT MODE)                            */
@@ -5661,3 +5654,21 @@ html.light .cfg-summary-edit { color: #4338ca; }
 @media (prefers-reduced-motion: reduce) { .cfg-attention { animation: none; box-shadow: 0 0 0 3px rgba(245,158,11,.55); } }
 
 .rq-hide { display: none !important; }
+
+
+/* ---- Tour polish ---- */
+.tour-spotlight.tour-spot-none { box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.66); }
+html.light .tour-spotlight.tour-spot-none { box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.58); }
+.tour-tooltip { animation: none; }
+.tour-tooltip.tour-enter { animation: tourPopIn 0.28s cubic-bezier(0.16, 1, 0.3, 1); }
+.tour-tooltip.tour-nudge { animation: cfgShake .4s ease; }
+.tour-tooltip.tour-arrow-none::before { display: none; }
+.tour-hidden { visibility: hidden; }
+.tour-progress { align-items: center; gap: .6rem; }
+.tour-count { flex: none; font-size: .65rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; opacity: .6; }
+.tour-bar { flex: 1; height: 4px; border-radius: 9999px; background: rgba(128,128,128,.25); overflow: hidden; }
+.tour-bar div { height: 100%; width: 0; border-radius: inherit; background: var(--accent, #6366f1); transition: width .3s ease; }
+.tour-btn { min-height: 2.5rem; padding: .55rem 1rem; }
+.tour-btn:focus-visible { outline: 2px solid var(--accent, #6366f1); outline-offset: 2px; }
+.tour-body { opacity: .85; font-size: .85rem; }
+@media (prefers-reduced-motion: reduce) { .tour-tooltip.tour-enter, .tour-tooltip.tour-nudge { animation: none; } }
