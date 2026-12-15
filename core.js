@@ -1072,8 +1072,6 @@ function toggleAccuracyInfo() {
 // ============================================================
 // MULTI-FILE HANDLING (shared by Reviewer + Test modes)
 // ============================================================
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
-const MAX_FILES = 10;
 const ALLOWED_EXTENSIONS = ['.pdf', '.docx', '.pptx', '.txt', '.md', '.rtf', '.html', '.htm', '.png', '.jpg', '.jpeg', '.webp'];
 
 const fileStore = {
@@ -1093,9 +1091,6 @@ function getFileRefs(mode) {
 }
 
 function validateFile(file) {
-  if (file.size > MAX_FILE_SIZE) {
-    return `"${file.name}" is too large (max 10MB)`;
-  }
   const ext = '.' + file.name.split('.').pop().toLowerCase();
   if (!ALLOWED_EXTENSIONS.includes(ext)) {
     return `"${file.name}" has an unsupported type`;
@@ -1109,10 +1104,6 @@ function handleFilesAdded(mode, fileList) {
   const files = Array.from(fileList || []);
 
   for (const file of files) {
-    if (fileStore[mode].length >= MAX_FILES) {
-      errors.push(`Maximum ${MAX_FILES} files allowed`);
-      break;
-    }
     const err = validateFile(file);
     if (err) { errors.push(err); continue; }
 
@@ -1368,8 +1359,6 @@ async function handleGenerate() {
 }
 
 // ---- Client-side PDF text extraction (keeps large PDFs off the serverless upload path) ----
-const MAX_UPLOAD_BYTES = 4 * 1024 * 1024; // stay under Vercel's ~4.5 MB request-body cap
-const MAX_PDF_CHARS = 60000;              // plenty for study material; keeps AI prompt sane
 
 async function extractPdfTextForReviewer(file) {
   const pdfjs = window.pdfjsLib;
@@ -1379,14 +1368,13 @@ async function extractPdfTextForReviewer(file) {
   }
   const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
   const pages = [];
-  let total = 0;
-  for (let n = 1; n <= doc.numPages && total < MAX_PDF_CHARS; n++) {
+  for (let n = 1; n <= doc.numPages; n++) {
     const page = await doc.getPage(n);
     const content = await page.getTextContent();
     const text = content.items.map(i => i.str || '').join(' ').replace(/\s+/g, ' ').trim();
-    if (text) { pages.push(text); total += text.length; }
+    if (text) { pages.push(text); }
   }
-  return pages.join('\n\n').slice(0, MAX_PDF_CHARS).trim();
+  return pages.join('\n\n').trim();
 }
 
 async function runGenerateWithMeta(meta = {}) {
@@ -1453,11 +1441,6 @@ async function runGenerateWithMeta(meta = {}) {
     }
     if (combinedNotes) formData.append('notes', combinedNotes);
 
-    // Keep the upload under the serverless request-body limit (~4.5 MB on Vercel)
-    const uploadBytes = filesToUpload.reduce((sum, f) => sum + f.size, 0);
-    if (uploadBytes > MAX_UPLOAD_BYTES) {
-      throw new Error('These files are too large to upload (max ~4 MB). Try a smaller file, fewer files, or paste the text into the notes box.');
-    }
     filesToUpload.forEach(f => formData.append('file', f, f.name));
     
     const quizTypes = {

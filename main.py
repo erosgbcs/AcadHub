@@ -524,8 +524,6 @@ async def read_notes(notes: str | None, files: list[UploadFile] | None) -> str:
         if not f or not f.filename:
             continue
         raw = await f.read()
-        if len(raw) > 10 * 1024 * 1024:
-            raise HTTPException(413, f"{f.filename} exceeds the 10 MB upload limit.")
         fn = (f.filename or "").lower()
         if fn.endswith((".txt", ".md", ".rtf", ".html", ".htm")):
             chunks.append(re.sub(r"<[^>]+>", " ", raw.decode("utf-8", errors="ignore")))
