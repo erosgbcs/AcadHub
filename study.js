@@ -2170,8 +2170,9 @@ function exitSavedView() {
     const submitBtn = document.getElementById('submitBtn');
     const btnContent = document.getElementById('btnContent');
     if (submitBtn) submitBtn.disabled = false;
-    if (btnContent) btnContent.innerHTML =
-      '<i class="fa-solid fa-wand-magic-sparkles mr-2"></i>Generate Study Materials';
+    if (btnContent) btnContent.innerHTML = 'Generate';
+    const genPrev = document.getElementById('genPreview');
+    if (genPrev) genPrev.classList.remove('hidden');
   }
   
   const viewReviewer = document.getElementById('viewReviewer');

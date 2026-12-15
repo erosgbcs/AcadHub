@@ -5615,3 +5615,36 @@ html.light .rq-reveal { color: #4338ca; }
   .rq-btn { flex: 0 0 auto; }
   .rq-section { padding: 1.4rem; }
 }
+
+/* ============================================================
+   COLLAPSIBLE CONFIG (Step 2) + GENERATION PROGRESS
+   ============================================================ */
+.cfg-summary {
+  display: flex; align-items: center; gap: .8rem; width: 100%; text-align: left;
+  background: none; border: 0; padding: 0; cursor: pointer; color: inherit; min-height: 2.75rem;
+  -webkit-tap-highlight-color: transparent;
+}
+.cfg-summary-icon { flex: none; width: 2.5rem; height: 2.5rem; border-radius: .875rem; display: grid; place-items: center; color: #22d3ee; background: rgba(6,182,212,.15); }
+.cfg-summary-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .1rem; }
+.cfg-summary-label { font-size: .65rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-secondary); }
+.cfg-summary-value { font-size: .9rem; font-weight: 600; }
+.cfg-summary-edit { flex: none; display: inline-flex; align-items: center; gap: .35rem; padding: .4rem .75rem; border-radius: 9999px; font-size: .72rem; font-weight: 600; color: #a5b4fc; background: rgba(99,102,241,.14); }
+html.light .cfg-summary-edit { color: #4338ca; }
+.cfg-summary-edit i { font-size: .6rem; transition: transform .2s; }
+.cfg-summary.open .cfg-summary-edit i { transform: rotate(180deg); }
+
+.gen-progress { padding: 1.1rem; }
+.gen-progress-top { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: .75rem; }
+.gen-progress .skeleton-status { font-size: .85rem; font-weight: 600; }
+.gen-elapsed { font-size: .72rem; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.gen-bar { height: .4rem; border-radius: 9999px; background: rgba(128,128,128,.2); overflow: hidden; }
+.gen-bar div { height: 100%; width: 10%; border-radius: inherit; background: linear-gradient(90deg, #6366f1, #22d3ee); transition: width 1s ease; }
+.gen-steps { list-style: none; margin: .9rem 0 0; padding: 0; display: grid; gap: .45rem; }
+.gen-steps li { display: flex; align-items: center; gap: .6rem; font-size: .78rem; color: var(--text-secondary); opacity: .55; }
+.gen-steps li i { width: 1rem; text-align: center; font-size: .7rem; }
+.gen-steps li.active { opacity: 1; color: var(--text-body); font-weight: 600; }
+.gen-steps li.active i { color: #6366f1; }
+.gen-steps li.done { opacity: .9; }
+.gen-steps li.done i { color: #10b981; }
+.gen-progress-foot { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-top: 1rem; padding-top: .85rem; border-top: 1px solid var(--border-card); font-size: .7rem; color: var(--text-secondary); }
+.gen-cancel { display: inline-flex; align-items: center; gap: .4rem; padding: .5rem .9rem; border-radius: .75rem; font-size: .75rem; font-weight: 600; cursor: pointer; color: #fb7185; background: rgba(244,63,94,.1); border: 1px solid rgba(244,63,94,.3); }

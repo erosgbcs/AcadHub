@@ -19,7 +19,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
   <!-- Custom CSS -->
-  <link rel="stylesheet" href="style.css?v=8" />
+  <link rel="stylesheet" href="style.css?v=9" />
   <link rel="stylesheet" href="social.css?v=2" />
 </head>
 <body>
@@ -553,11 +553,18 @@
 </div>
 
 <!-- ===== STEP 2: CONFIGURE ===== -->
-<div class="glass-card">
-  <div class="flex items-center justify-between mb-3">
-    <h2 class="text-xs font-bold uppercase tracking-wider text-cyan-400">
-      <i class="fa-solid fa-sliders mr-2"></i>Step 2 · Configure
-    </h2>
+<div class="glass-card" id="configCard">
+  <button type="button" id="configToggle" class="cfg-summary" onclick="toggleConfigPanel()" aria-expanded="false" aria-controls="configBody">
+    <span class="cfg-summary-icon"><i class="fa-solid fa-sliders"></i></span>
+    <span class="cfg-summary-text">
+      <span class="cfg-summary-label">Step 2 · What to generate</span>
+      <span id="configSummaryText" class="cfg-summary-value">10 flashcards · 11 questions</span>
+    </span>
+    <span class="cfg-summary-edit">Edit <i class="fa-solid fa-chevron-down"></i></span>
+  </button>
+
+  <div id="configBody" class="hidden mt-4">
+  <div class="flex justify-end mb-2">
     <button type="button" onclick="toggleAccuracyInfo()" class="text-[10px] text-indigo-400 hover:underline btn-hover">
       <i class="fa-solid fa-circle-info mr-1"></i>Accuracy guide
     </button>
@@ -625,6 +632,8 @@
     </div>
   </div>
 
+  </div><!-- /#configBody -->
+
   <!-- Hidden back-compat controls -->
   <div class="hidden">
     <input type="checkbox" id="useInternet" />
@@ -654,11 +663,20 @@
 
 <!-- ===== SKELETON LOADER ===== -->
 <div id="skeletonContainer" class="hidden space-y-4 sm:space-y-6">
-  <div class="skeleton-status">
-    <span class="skeleton-dot"></span>
-    <span class="skeleton-dot"></span>
-    <span class="skeleton-dot"></span>
-    <span id="skeletonStatusText">Reading your notes…</span>
+  <div class="gen-progress glass-card">
+    <div class="gen-progress-top">
+      <span class="skeleton-status" style="opacity:1">
+        <span class="skeleton-dot"></span><span class="skeleton-dot"></span><span class="skeleton-dot"></span>
+        <span id="skeletonStatusText">Reading your notes…</span>
+      </span>
+      <span id="genElapsed" class="gen-elapsed">0s</span>
+    </div>
+    <div class="gen-bar"><div id="genBarFill"></div></div>
+    <ol id="genSteps" class="gen-steps"></ol>
+    <div class="gen-progress-foot">
+      <span>This usually takes 10–30 seconds.</span>
+      <button type="button" class="gen-cancel" onclick="cancelGeneration()"><i class="fa-solid fa-xmark"></i>Cancel</button>
+    </div>
   </div>
 
   <div class="glass-card border-l-4 border-l-indigo-500">
@@ -2145,8 +2163,8 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="sounds.js"></script>
   <script src="particles.js"></script>
-  <script src="core.js?v=7"></script>
-  <script src="study.js?v=6"></script>
+  <script src="core.js?v=8"></script>
+  <script src="study.js?v=7"></script>
   <script src="app.js?v=6"></script>
   <script src="social.js?v=3"></script>
   <script src="tools.js?v=6"></script>

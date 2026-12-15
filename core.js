@@ -1214,13 +1214,32 @@ const SKELETON_STAGES = [
   'Extracting key concepts…',
   'Generating flashcards…',
   'Drafting quiz questions…',
-  'Polishing answers…'
+  'Checking answers…'
 ];
 const MIN_SKELETON_MS = 600;
+const SKELETON_STAGE_MS = 4500;   // advance a stage roughly every 4.5s
 let skeletonStageTimer = null;
 let skeletonShownAt = 0;
 let generationAbortController = null;
 
+function renderGenSteps(active) {
+  const list = document.getElementById('genSteps');
+  if (!list) return;
+  list.innerHTML = SKELETON_STAGES.map((label, i) => {
+    const state = i < active ? 'done' : (i === active ? 'active' : '');
+    const icon = i < active ? 'fa-check' : (i === active ? 'fa-circle-notch fa-spin' : 'fa-circle');
+    return `<li class="${state}"><i class="fa-solid ${icon}"></i><span>${label.replace('…', '')}</span></li>`;
+  }).join('');
+}
+
+function updateGenProgress(stage) {
+  const txt = document.getElementById('skeletonStatusText');
+  if (txt) txt.textContent = SKELETON_STAGES[stage];
+  const fill = document.getElementById('genBarFill');
+  // Cap below 100% — the bar only completes when results actually arrive.
+  if (fill) fill.style.width = Math.min(92, 10 + stage * 20) + '%';
+  renderGenSteps(stage);
+}
 
 function showSkeleton() {
   // Guard against re-entry stacking timers
@@ -1228,25 +1247,27 @@ function showSkeleton() {
     clearInterval(skeletonStageTimer);
     skeletonStageTimer = null;
   }
-  
+
   const sk = document.getElementById('skeletonContainer');
   const results = document.getElementById('resultsContainer');
   if (results) results.classList.add('hidden');
   if (!sk) return;
-  
+
   sk.classList.remove('hidden');
   skeletonShownAt = Date.now();
-  
-  // Reset status text to the first stage
-  const txt = document.getElementById('skeletonStatusText');
-  if (txt) txt.textContent = SKELETON_STAGES[0];
-  
-  let i = 0;
+
+  let stage = 0;
+  updateGenProgress(stage);
+  const elapsedEl = document.getElementById('genElapsed');
+  if (elapsedEl) elapsedEl.textContent = '0s';
+
   skeletonStageTimer = setInterval(() => {
-    i = Math.min(i + 1, SKELETON_STAGES.length - 1);
-    const el = document.getElementById('skeletonStatusText');
-    if (el) el.textContent = SKELETON_STAGES[i];
-  }, 1600);
+    const secs = Math.floor((Date.now() - skeletonShownAt) / 1000);
+    const el = document.getElementById('genElapsed');
+    if (el) el.textContent = secs + 's';
+    const next = Math.min(Math.floor((Date.now() - skeletonShownAt) / SKELETON_STAGE_MS), SKELETON_STAGES.length - 1);
+    if (next !== stage) { stage = next; updateGenProgress(stage); }
+  }, 500);
 }
 
 function hideSkeleton() {
@@ -1256,6 +1277,12 @@ function hideSkeleton() {
   }
   const sk = document.getElementById('skeletonContainer');
   if (sk) sk.classList.add('hidden');
+}
+
+function cancelGeneration() {
+  if (!generationAbortController) return;
+  exitSavedView();   // aborts the request, hides the skeleton, restores the form
+  showNotification('Generation cancelled.', 'info');
 }
 
 async function hideSkeletonRespectingMin() {
@@ -1317,14 +1344,30 @@ function updateSummaryLine() {
   ['useTrueFalse', 'useIdentification', 'useEnumeration', 'useMultipleChoice'].forEach(id => {
     const cb = document.getElementById(id);
     if (cb && cb.checked) {
-      const numId = 'num' + id.slice(3); // useTrueFalse → numTrueFalse
-      const num = document.getElementById(numId);
+      const num = document.getElementById('num' + id.slice(3)); // useTrueFalse → numTrueFalse
       quiz += parseInt(num?.value) || 0;
     }
   });
 
   const preview = document.getElementById('genPreview');
   if (preview) preview.textContent = `${cards} cards · ${quiz} quiz`;
+
+  const summary = document.getElementById('configSummaryText');
+  if (summary) {
+    const parts = [];
+    if (cards) parts.push(`${cards} flashcard${cards === 1 ? '' : 's'}`);
+    if (quiz) parts.push(`${quiz} question${quiz === 1 ? '' : 's'}`);
+    summary.textContent = parts.join(' · ') || 'Nothing selected';
+  }
+}
+
+function toggleConfigPanel() {
+  const body = document.getElementById('configBody');
+  const btn = document.getElementById('configToggle');
+  if (!body || !btn) return;
+  const open = body.classList.toggle('hidden') === false;
+  btn.setAttribute('aria-expanded', String(open));
+  btn.classList.toggle('open', open);
 }
 
 // Initialize listeners once DOM is ready
