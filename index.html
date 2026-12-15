@@ -362,7 +362,7 @@
   </div>
   
   <!-- Quick actions -->
-  <div class="grid grid-cols-3 gap-2">
+  <div class="grid grid-cols-2 gap-2">
     <button onclick="openNoteEditor(null)" class="glass-card py-3 text-center btn-hover">
       <i class="fa-solid fa-plus text-indigo-400"></i>
       <p class="text-[10px] mt-1">New Note</p>
@@ -370,10 +370,6 @@
     <button onclick="switchTab('reviewer')" class="glass-card py-3 text-center btn-hover">
       <i class="fa-solid fa-cloud-arrow-up text-cyan-400"></i>
       <p class="text-[10px] mt-1">Upload PDF</p>
-    </button>
-    <button onclick="switchTab('reviewer'); setTimeout(quickSummarize, 200);" class="glass-card py-3 text-center btn-hover">
-      <i class="fa-solid fa-bolt text-amber-400"></i>
-      <p class="text-[10px] mt-1">Summarize</p>
     </button>
   </div>
   
@@ -654,15 +650,6 @@
     <button onclick="openCreditsModal()" class="ml-1 text-indigo-400 hover:text-indigo-300 font-bold underline transition">Buy Credits</button>
   </p>
 
-
-  <!-- Preview summary (hidden until quick summarize runs) -->
-  <div id="previewSummaryBox" class="hidden mt-3 p-3 bg-white/5 border border-white/10 rounded-xl text-xs">
-    <div class="flex items-center justify-between mb-2">
-      <span class="opacity-60"><i class="fa-solid fa-eye mr-1"></i>Live Preview</span>
-      <button type="button" onclick="openQuickSummarySheet()" class="text-indigo-400 hover:underline btn-hover">Expand</button>
-    </div>
-    <ul id="previewSummaryList" class="space-y-1 opacity-80"></ul>
-  </div>
 </div>
 
 <!-- ===== SKELETON LOADER ===== -->
@@ -1917,25 +1904,6 @@
   </div>
 </div>
 </div><!-- end settingsModal (was missing; trapped sheets inside it) -->
-  <!-- ===== QUICK SUMMARY SHEET (now centered) ===== -->
-  <div id="quickSummarySheet" data-modal class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onclick="closeQuickSummarySheetBackdrop(event)">
-    <div class="glass-card w-full max-w-md rounded-2xl p-5 max-h-[80vh] overflow-y-auto" onclick="event.stopPropagation()">
-      <div class="flex items-center justify-between mb-4">
-        <p class="text-sm font-semibold"><i class="fa-solid fa-bolt mr-2"></i>Quick Summary</p>
-        <button onclick="closeQuickSummarySheet()" class="text-xs opacity-50 hover:opacity-100 btn-hover"><i class="fa-solid fa-times"></i></button>
-      </div>
-      <div id="quickSummaryLoading" class="hidden text-center py-8">
-        <i class="fa-solid fa-spinner animate-spin text-indigo-400 text-xl"></i>
-        <p class="text-xs mt-2 opacity-60">Summarizing...</p>
-      </div>
-      <ul id="quickSummaryList" class="space-y-2 text-sm"></ul>
-      <p id="quickSummaryEmpty" class="hidden text-xs opacity-50 text-center py-6">No summary yet. Paste notes or upload a file, then tap Quick Summarize.</p>
-      <button id="saveQuickSummaryBtn" onclick="saveQuickSummaryToLibrary()" class="hidden w-full mt-4 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold btn-hover">
-        <i class="fa-solid fa-bookmark mr-2"></i>Save to Library
-      </button>
-    </div>
-  </div>
-
   <!-- ===== SAVED ITEM ACTION SHEET (now centered) ===== -->
   <div id="itemActionSheet" data-modal class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onclick="closeActionSheetBackdrop(event)">
     <div class="glass-card w-full max-w-md rounded-2xl p-5" onclick="event.stopPropagation()">
@@ -2177,9 +2145,9 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="sounds.js"></script>
   <script src="particles.js"></script>
-  <script src="core.js?v=6"></script>
-  <script src="study.js?v=5"></script>
-  <script src="app.js?v=5"></script>
+  <script src="core.js?v=7"></script>
+  <script src="study.js?v=6"></script>
+  <script src="app.js?v=6"></script>
   <script src="social.js?v=3"></script>
   <script src="tools.js?v=6"></script>
   <script src="tour.js"></script>

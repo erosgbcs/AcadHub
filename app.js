@@ -57,23 +57,6 @@ function updateAuthUI() {
 
   document.getElementById('authError').classList.add('hidden');
 }
-async function saveQuickSummaryToLibrary() {
-  if (!lastQuickSummary || lastQuickSummary.length === 0) {
-    showNotification('No summary to save.', 'warning');
-    return;
-  }
-
-  const data = {
-    summary: lastQuickSummary,
-    flashcards: [],
-    quiz: {},
-    quality: null,
-    timestamp: new Date().toISOString()
-  };
-
-  const ok = await persistLibraryItem('Quick Summary ' + new Date().toLocaleDateString(), data);
-  if (ok) closeQuickSummarySheet();
-}
 function toggleAuthMode() {
   isSignUpMode = !isSignUpMode;
   updateAuthUI();
@@ -840,7 +823,6 @@ renderThemePresets();
   updateSoundToggleUI();
   updateParticlesToggleUI();
   updateSavedCount();
-  initQuickSummaryListeners();
   loadTestHistory();
   restoreTestAttemptPrompt();
 

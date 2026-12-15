@@ -177,7 +177,6 @@ const API_ENDPOINTS = {
   health: '/api/health',
   generateAI: '/api/generate-reviewer',
   generateTest: '/api/generate-test',
-  summary: '/api/summary',
   chat: '/api/chat',
   flashcards: '/api/flashcards',
   quiz: '/api/quiz',
@@ -245,7 +244,6 @@ const TEST_ATTEMPT_LS = 'acadhub_test_attempt';
 const TEST_HISTORY_LS = 'acadhub_test_history';
 const TEST_TIME_LIMITS = { easy: 0, medium: 20, hard: 15 };
 let currentResults = null;
-let lastQuickSummary = null;
 let offlineQueue = [];
 let backendAvailable = false;
 let calendarMonth = new Date().getMonth();
