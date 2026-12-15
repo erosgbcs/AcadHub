@@ -493,9 +493,9 @@ function renderSummary(summary) {
 
   summary.forEach((point, index) => {
     const li = document.createElement('li');
-    li.className = 'bg-white/5 p-3 rounded-lg reveal-item';
-    li.style.animationDelay = (index * 0.1) + 's';
-    li.innerHTML = `<span class="text-indigo-400 font-semibold mr-2">${index + 1}.</span>${point}`;
+    li.className = 'rq-concept reveal-item';
+    li.style.animationDelay = (index * 0.06) + 's';
+    li.innerHTML = `<span class="rq-concept-num">${index + 1}</span><p>${point}</p>`;
     list.appendChild(li);
   });
 }
@@ -547,7 +547,7 @@ function renderFlashcardBatch() {
       <div class="flashcard-inner">
         <div class="flashcard-front">
           <p class="text-sm font-semibold text-center">${card.front}</p>
-          <p class="text-xs text-center opacity-50 mt-2">Click to flip</p>
+          <p class="text-xs text-center opacity-50 mt-2"><i class="fa-solid fa-rotate mr-1"></i>Tap to flip</p>
         </div>
         <div class="flashcard-back">
           <p class="text-sm text-center">${card.back}</p>
@@ -584,6 +584,19 @@ function loadMoreFlashcards() {
   renderFlashcardBatch();
 }
 // ---- Quiz ----
+const QUIZ_TYPE_META = {
+  tf:   { label: 'True / False',    cls: 'rq-tag-tf' },
+  id:   { label: 'Identification',  cls: 'rq-tag-id' },
+  mcq:  { label: 'Multiple choice', cls: 'rq-tag-mcq' },
+  enum: { label: 'Enumeration',     cls: 'rq-tag-enum' }
+};
+let quizFilter = 'all';
+let quizStats = { total: 0, answered: 0, correct: 0 };
+
+function getFilteredQuizItems() {
+  return quizFilter === 'all' ? allQuizItems : allQuizItems.filter(i => i.type === quizFilter);
+}
+
 function renderQuiz(quiz) {
   allQuizItems = [];
   let questionNumber = 0;
@@ -595,10 +608,15 @@ function renderQuiz(quiz) {
   (quiz.enumeration || []).forEach(q => allQuizItems.push({ type: 'enum', data: q, num: ++questionNumber }));
 
   quizOffset = 0;
+  quizFilter = 'all';
+  quizStats = { total: allQuizItems.filter(i => i.type === 'tf' || i.type === 'mcq').length, answered: 0, correct: 0 };
   const container = document.getElementById('quizContainer');
   container.innerHTML = '';
+  renderQuizFilters();
+  renderQuizScore();
 
   if (allQuizItems.length === 0) {
+    container.innerHTML = '<p class="text-sm opacity-50 text-center">No quiz questions generated.</p>';
     const btn = document.getElementById('loadMoreQuizBtn');
     if (btn) btn.classList.add('hidden');
     return;
@@ -607,45 +625,78 @@ function renderQuiz(quiz) {
   renderQuizBatch();
 }
 
+function renderQuizFilters() {
+  const wrap = document.getElementById('quizFilters');
+  if (!wrap) return;
+  const counts = {};
+  allQuizItems.forEach(i => { counts[i.type] = (counts[i.type] || 0) + 1; });
+  const types = Object.keys(QUIZ_TYPE_META).filter(t => counts[t]);
+  if (types.length < 2) { wrap.innerHTML = ''; return; }
+  const chip = (key, label, n) =>
+    `<button type="button" class="rq-chip${quizFilter === key ? ' active' : ''}" onclick="setQuizFilter('${key}')">${label}<span>${n}</span></button>`;
+  wrap.innerHTML = chip('all', 'All', allQuizItems.length) +
+    types.map(t => chip(t, QUIZ_TYPE_META[t].label, counts[t])).join('');
+}
+
+function setQuizFilter(type) {
+  quizFilter = type;
+  quizOffset = 0;
+  document.getElementById('quizContainer').innerHTML = '';
+  renderQuizFilters();
+  renderQuizBatch();
+}
+
+function renderQuizScore() {
+  const box = document.getElementById('quizScore');
+  if (!box) return;
+  if (!quizStats.total) { box.classList.add('hidden'); return; }
+  const pct = Math.round((quizStats.answered / quizStats.total) * 100);
+  box.classList.remove('hidden');
+  box.innerHTML = `
+    <div class="rq-score-top">
+      <span>Answered <strong>${quizStats.answered}</strong>/${quizStats.total}</span>
+      <span class="rq-score-correct"><i class="fa-solid fa-check"></i> ${quizStats.correct} correct</span>
+    </div>
+    <div class="rq-score-bar"><div style="width:${pct}%"></div></div>`;
+}
+
 function renderQuizBatch() {
   const container = document.getElementById('quizContainer');
-  const batch = allQuizItems.slice(quizOffset, quizOffset + ITEMS_PER_PAGE);
+  const list = getFilteredQuizItems();
+  const batch = list.slice(quizOffset, quizOffset + ITEMS_PER_PAGE);
 
-  batch.forEach(item => {
+  batch.forEach((item, index) => {
     const q = item.data;
+    const meta = QUIZ_TYPE_META[item.type];
     const div = document.createElement('div');
-    div.className = 'bg-white/5 p-4 rounded-lg reveal-item';
+    div.className = 'rq-q reveal-item';
+    div.style.animationDelay = (index * 0.04) + 's';
 
+    let body = '';
     if (item.type === 'tf') {
-      div.innerHTML = `
-        <p class="text-sm font-semibold mb-2">${item.num}. ${q.question}</p>
-        <div class="flex gap-2">
-          <button class="quiz-option px-4 py-2 bg-white/10 rounded-lg text-sm" onclick="checkAnswer(this, ${q.answer}, true)">True</button>
-          <button class="quiz-option px-4 py-2 bg-white/10 rounded-lg text-sm" onclick="checkAnswer(this, ${q.answer}, false)">False</button>
-        </div>
-      `;
+      body = `
+        <div class="rq-tf">
+          <button class="rq-opt" onclick="checkAnswer(this, ${q.answer}, true)"><i class="fa-solid fa-check"></i>True</button>
+          <button class="rq-opt" onclick="checkAnswer(this, ${q.answer}, false)"><i class="fa-solid fa-xmark"></i>False</button>
+        </div>`;
     } else if (item.type === 'id' || item.type === 'enum') {
-      div.innerHTML = `
-        <p class="text-sm font-semibold mb-2">${item.num}. ${q.question}</p>
-        <button class="quiz-option px-3 py-1 bg-white/10 rounded-lg text-sm mt-2" onclick="revealAnswer(this)">Show Answer</button>
-        <p class="text-xs text-emerald-400 mt-2 hidden">Answer: ${q.answer}</p>
-      `;
+      body = `
+        <button class="rq-reveal" onclick="revealAnswer(this)"><i class="fa-solid fa-eye"></i>Show answer</button>
+        <div class="rq-answer hidden"><span>Answer</span>${q.answer}</div>`;
     } else if (item.type === 'mcq') {
-      let optionsHTML = '';
-      (q.options || []).forEach((option, optIndex) => {
-        optionsHTML += `
-          <button class="quiz-option w-full text-left px-4 py-2 bg-white/10 rounded-lg text-sm mt-1"
-                  onclick="checkMCQAnswer(this, ${q.correct}, ${optIndex})">
-            ${String.fromCharCode(65 + optIndex)}. ${option}
-          </button>
-        `;
-      });
-      div.innerHTML = `
-        <p class="text-sm font-semibold mb-2">${item.num}. ${q.question}</p>
-        ${optionsHTML}
-      `;
+      body = '<div class="rq-options">' + (q.options || []).map((option, optIndex) => `
+        <button class="rq-opt" onclick="checkMCQAnswer(this, ${q.correct}, ${optIndex})">
+          <b>${String.fromCharCode(65 + optIndex)}</b><span>${option}</span>
+        </button>`).join('') + '</div>';
     }
 
+    div.innerHTML = `
+      <div class="rq-q-head">
+        <span class="rq-q-num">${item.num}</span>
+        <span class="rq-tag ${meta.cls}">${meta.label}</span>
+      </div>
+      <p class="rq-q-text">${q.question}</p>
+      ${body}`;
     container.appendChild(div);
   });
 
@@ -653,11 +704,11 @@ function renderQuizBatch() {
 
   const btn = document.getElementById('loadMoreQuizBtn');
   if (btn) {
-    if (quizOffset >= allQuizItems.length) {
+    if (quizOffset >= list.length) {
       btn.classList.add('hidden');
     } else {
       btn.classList.remove('hidden');
-      btn.innerHTML = `<i class="fa-solid fa-chevron-down mr-1"></i> Show more (${allQuizItems.length - quizOffset} remaining)`;
+      btn.innerHTML = `<i class="fa-solid fa-chevron-down"></i> Show more (${list.length - quizOffset} remaining)`;
     }
   }
 }
@@ -667,52 +718,38 @@ function loadMoreQuiz() {
 }
 
 // QUIZ INTERACTION
+function recordQuizAnswer(isCorrect) {
+  quizStats.answered++;
+  if (isCorrect) quizStats.correct++;
+  renderQuizScore();
+}
+
 function checkAnswer(btn, correctAnswer, userAnswer) {
-  const parent = btn.parentElement;
-  const buttons = parent.querySelectorAll('.quiz-option');
-
-  buttons.forEach(b => {
-    b.disabled = true;
-    b.classList.remove('bg-white/10');
-  });
-
-  if (userAnswer === correctAnswer) {
-    btn.classList.add('bg-emerald-500/20', 'text-emerald-400');
-  } else {
-    btn.classList.add('bg-rose-500/20', 'text-rose-400');
-    buttons.forEach(b => {
-      const isCorrect = (b.textContent.trim() === 'True' && correctAnswer === true) ||
-                       (b.textContent.trim() === 'False' && correctAnswer === false);
-      if (isCorrect) {
-        b.classList.add('bg-emerald-500/20', 'text-emerald-400');
-      }
-    });
+  const buttons = btn.parentElement.querySelectorAll('.rq-opt');
+  buttons.forEach(b => { b.disabled = true; });
+  const isCorrect = userAnswer === correctAnswer;
+  btn.classList.add(isCorrect ? 'correct' : 'wrong');
+  if (!isCorrect) {
+    const right = buttons[correctAnswer ? 0 : 1];
+    if (right) right.classList.add('correct');
   }
+  recordQuizAnswer(isCorrect);
 }
 
 function checkMCQAnswer(btn, correctIndex, userIndex) {
-  const parent = btn.parentElement;
-  const buttons = parent.querySelectorAll('.quiz-option');
-
+  const buttons = btn.parentElement.querySelectorAll('.rq-opt');
   buttons.forEach((b, index) => {
     b.disabled = true;
-    b.classList.remove('bg-white/10');
-
-    if (index === correctIndex) {
-      b.classList.add('bg-emerald-500/20', 'text-emerald-400');
-    } else if (index === userIndex && userIndex !== correctIndex) {
-      b.classList.add('bg-rose-500/20', 'text-rose-400');
-    }
+    if (index === correctIndex) b.classList.add('correct');
+    else if (index === userIndex) b.classList.add('wrong');
   });
+  recordQuizAnswer(userIndex === correctIndex);
 }
 
 function revealAnswer(btn) {
-  const answerText = btn.nextElementSibling;
-  if (answerText) {
-    answerText.classList.remove('hidden');
-  }
-  btn.disabled = true;
-  btn.classList.add('opacity-50');
+  const answerEl = btn.nextElementSibling;
+  if (answerEl) answerEl.classList.remove('hidden');
+  btn.classList.add('hidden');
 }
 
 // ============================================================

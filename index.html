@@ -19,7 +19,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
   <!-- Custom CSS -->
-  <link rel="stylesheet" href="style.css?v=7" />
+  <link rel="stylesheet" href="style.css?v=8" />
   <link rel="stylesheet" href="social.css?v=2" />
 </head>
 <body>
@@ -705,67 +705,61 @@
   </div>
 </div>
 
-<div id="resultsContainer" class="hidden space-y-4 sm:space-y-6">
-  <div class="flex justify-end gap-2 flex-wrap">
-    <button id="saveAsNoteBtn" onclick="openSaveAsNote()" class="hidden px-3 py-1.5 sm:px-4 sm:py-2 bg-white/10 hover:bg-white/20 text-xs rounded-lg transition btn-hover">
-      <i class="fa-solid fa-book-open mr-2"></i>Save as Note
-    </button>
-    <button id="shareReviewerBtn" onclick="openShareModal()" class="hidden px-3 py-1.5 sm:px-4 sm:py-2 bg-white/10 hover:bg-white/20 text-xs rounded-lg transition btn-hover">
-      <i class="fa-solid fa-share-nodes mr-2"></i>Share
-    </button>
-    <button id="saveToLibraryBtn" onclick="saveToLibrary()" class="hidden px-3 py-1.5 sm:px-4 sm:py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs rounded-lg transition btn-hover">
-      <i class="fa-solid fa-bookmark mr-2"></i>Save to Library
-    </button>
-    <button id="recallQuizBtn" onclick="openRecallStudyMode('all')"
-        class="hidden px-3 py-1.5 sm:px-4 sm:py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs rounded-lg transition btn-hover">
-  <i class="fa-solid fa-brain mr-2"></i>Recall Quiz (<span id="recallQuizCount">0</span>)
-</button>
+<div id="resultsContainer" class="hidden space-y-4 sm:space-y-5">
+  <!-- Toolbar: quality + actions -->
+  <div class="rq-toolbar">
+    <p id="generationQuality" class="rq-quality"></p>
+    <div class="rq-actions">
+      <button id="recallQuizBtn" onclick="openRecallStudyMode('all')" class="rq-btn rq-btn-green hidden">
+        <i class="fa-solid fa-brain"></i><span>Recall Quiz (<span id="recallQuizCount">0</span>)</span>
+      </button>
+      <button id="saveToLibraryBtn" onclick="saveToLibrary()" class="rq-btn rq-btn-primary hidden">
+        <i class="fa-solid fa-bookmark"></i><span>Save to Library</span>
+      </button>
+      <button id="saveAsNoteBtn" onclick="openSaveAsNote()" class="rq-btn rq-btn-ghost hidden">
+        <i class="fa-solid fa-book-open"></i><span>Save as Note</span>
+      </button>
+      <button id="shareReviewerBtn" onclick="openShareModal()" class="rq-btn rq-btn-ghost hidden">
+        <i class="fa-solid fa-share-nodes"></i><span>Share</span>
+      </button>
+    </div>
   </div>
 
-  <nav id="resultsNav" class="sticky top-2 z-20 p-1.5 glass-card rounded-2xl flex gap-1 flex-wrap">
-    <button type="button" data-section="summary" class="results-nav-btn flex-1 active">
-  <span class="results-nav-top">
-    <i class="fa-solid fa-thumbtack"></i>
-    <span class="results-nav-count" data-count="summary">0</span>
-  </span>
-  <span class="results-nav-label">Concepts</span>
-</button>
-<button type="button" data-section="flashcards" class="results-nav-btn flex-1">
-  <span class="results-nav-top">
-    <i class="fa-solid fa-clone"></i>
-    <span class="results-nav-count" data-count="flashcards">0</span>
-  </span>
-  <span class="results-nav-label">Flashcards</span>
-</button>
-<button type="button" data-section="quiz" class="results-nav-btn flex-1">
-  <span class="results-nav-top">
-    <i class="fa-solid fa-circle-question"></i>
-    <span class="results-nav-count" data-count="quiz">0</span>
-  </span>
-  <span class="results-nav-label">Multiple Choice </span>
-</button>
+  <!-- Segmented section tabs -->
+  <nav id="resultsNav" class="rq-tabs sticky top-2 z-20">
+    <button type="button" data-section="summary" class="results-nav-btn active">
+      <i class="fa-solid fa-lightbulb"></i><span class="results-nav-label">Concepts</span><span class="results-nav-count" data-count="summary">0</span>
+    </button>
+    <button type="button" data-section="flashcards" class="results-nav-btn">
+      <i class="fa-solid fa-clone"></i><span class="results-nav-label">Flashcards</span><span class="results-nav-count" data-count="flashcards">0</span>
+    </button>
+    <button type="button" data-section="quiz" class="results-nav-btn">
+      <i class="fa-solid fa-circle-question"></i><span class="results-nav-label">Quiz</span><span class="results-nav-count" data-count="quiz">0</span>
+    </button>
   </nav>
 
-  <p id="generationQuality" class="text-xs text-right opacity-60"></p>
-
-  <div id="sectionSummary" data-section-id="summary" class="glass-card border-l-4 border-l-indigo-500">
-    <h3 class="text-sm font-bold uppercase text-indigo-400 mb-3"><i class="fa-solid fa-thumbtack mr-2"></i>Key Concepts</h3>
-    <ul id="summaryList" class="space-y-2 text-sm"></ul>
+  <div id="sectionSummary" data-section-id="summary" class="glass-card rq-section">
+    <div class="rq-section-head">
+      <span class="rq-section-icon rq-ic-indigo"><i class="fa-solid fa-lightbulb"></i></span>
+      <div class="rq-section-title"><h3>Key concepts</h3><p>The main ideas to remember</p></div>
+    </div>
+    <ul id="summaryList" class="rq-concepts"></ul>
   </div>
 
-<div id="sectionFlashcards" data-section-id="flashcards" class="glass-card border-l-4 border-l-cyan-500">
-  <div class="flex items-center justify-between mb-3">
-    <h3 class="text-sm font-bold uppercase text-cyan-400"><i class="fa-solid fa-clone mr-2"></i>Flashcards</h3>
-    <button id="studyModeBtn" onclick="openStudyMode()" class="hidden px-3 py-1.5 bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 text-xs rounded-lg transition btn-hover">
-      <i class="fa-solid fa-graduation-cap mr-1"></i>Study Mode
+  <div id="sectionFlashcards" data-section-id="flashcards" class="glass-card rq-section">
+    <div class="rq-section-head">
+      <span class="rq-section-icon rq-ic-cyan"><i class="fa-solid fa-clone"></i></span>
+      <div class="rq-section-title"><h3>Flashcards</h3><p>Tap a card to flip it</p></div>
+      <button id="studyModeBtn" onclick="openStudyMode()" class="rq-btn rq-btn-soft hidden">
+        <i class="fa-solid fa-graduation-cap"></i><span>Study</span>
+      </button>
+    </div>
+    <div id="flashcardGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+    <button id="loadMoreFlashcardsBtn" class="rq-more hidden" onclick="loadMoreFlashcards()">
+      <i class="fa-solid fa-chevron-down"></i> Show more flashcards
     </button>
   </div>
-  <div id="flashcardGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
-  <button id="loadMoreFlashcardsBtn" class="hidden w-full mt-3 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-semibold transition btn-hover" onclick="loadMoreFlashcards()">
-    <i class="fa-solid fa-chevron-down mr-1"></i> Show more flashcards
-  </button>
-</div>
-          <!-- ===== FLASHCARD STUDY MODE OVERLAY ===== -->
+<!-- ===== FLASHCARD STUDY MODE OVERLAY ===== -->
 <div id="studyModeOverlay" class="hidden fixed inset-0 z-[120] flex items-center justify-center bg-black/80 p-0 sm:p-4 sm:backdrop-blur-sm">
   <div class="glass-card w-full h-full sm:max-w-2xl sm:h-auto sm:max-h-[92vh] flex flex-col sm:rounded-2xl" style="border-radius:0;" onclick="event.stopPropagation()">
 
@@ -909,16 +903,19 @@
     </div>
   </div>
 </div>
-  <div id="sectionQuiz" data-section-id="quiz" class="glass-card border-l-4 border-l-teal-500">
-    <div class="flex items-center justify-between mb-3 gap-2">
-      <h3 class="text-sm font-bold uppercase text-teal-400"><i class="fa-solid fa-circle-question mr-2"></i>Practice Quiz</h3>
-      <button id="mcqStudyBtn" class="hidden px-3 py-1.5 bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 text-xs rounded-lg transition btn-hover" onclick="openMcqStudyMode()">
-        <i class="fa-solid fa-graduation-cap mr-1"></i>Study MCQs (<span id="mcqStudyCount">0</span>)
+  <div id="sectionQuiz" data-section-id="quiz" class="glass-card rq-section">
+    <div class="rq-section-head">
+      <span class="rq-section-icon rq-ic-teal"><i class="fa-solid fa-circle-question"></i></span>
+      <div class="rq-section-title"><h3>Practice quiz</h3><p>Test yourself on this material</p></div>
+      <button id="mcqStudyBtn" class="rq-btn rq-btn-soft hidden" onclick="openMcqStudyMode()">
+        <i class="fa-solid fa-graduation-cap"></i><span>Study MCQs (<span id="mcqStudyCount">0</span>)</span>
       </button>
     </div>
-    <div id="quizContainer" class="space-y-3"></div>
-    <button id="loadMoreQuizBtn" class="hidden w-full mt-3 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-semibold transition btn-hover" onclick="loadMoreQuiz()">
-      <i class="fa-solid fa-chevron-down mr-1"></i> Show more questions
+    <div id="quizFilters" class="rq-chips"></div>
+    <div id="quizScore" class="rq-score hidden"></div>
+    <div id="quizContainer" class="rq-quiz-list"></div>
+    <button id="loadMoreQuizBtn" class="rq-more hidden" onclick="loadMoreQuiz()">
+      <i class="fa-solid fa-chevron-down"></i> Show more questions
     </button>
   </div>
 </div>
@@ -2181,7 +2178,7 @@
   <script src="sounds.js"></script>
   <script src="particles.js"></script>
   <script src="core.js?v=6"></script>
-  <script src="study.js?v=4"></script>
+  <script src="study.js?v=5"></script>
   <script src="app.js?v=5"></script>
   <script src="social.js?v=3"></script>
   <script src="tools.js?v=6"></script>
