@@ -5659,3 +5659,5 @@ html.light .cfg-summary-edit { color: #4338ca; }
 @keyframes cfgShake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-6px)} 40%{transform:translateX(6px)} 60%{transform:translateX(-4px)} 80%{transform:translateX(4px)} }
 @keyframes cfgGlow { 0%,100%{box-shadow:none} 30%{box-shadow:0 0 0 3px rgba(245,158,11,.55)} }
 @media (prefers-reduced-motion: reduce) { .cfg-attention { animation: none; box-shadow: 0 0 0 3px rgba(245,158,11,.55); } }
+
+.rq-hide { display: none !important; }

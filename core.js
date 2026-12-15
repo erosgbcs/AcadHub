@@ -2233,15 +2233,29 @@ function initResultsNav() {
     resultsNavBound = true;
   }
 
-  // Initial setup: show only summary by default
+  // Only offer tabs/sections that actually have content
+  const counts = {
+    summary: document.querySelectorAll('#summaryList > li').length,
+    flashcards: allFlashcards?.length || 0,
+    quiz: allQuizItems?.length || 0
+  };
+  const available = RESULTS_SECTION_IDS.filter(id => counts[id] > 0);
+
+  document.querySelectorAll('.results-nav-btn').forEach(btn => {
+    btn.classList.toggle('rq-hide', !(counts[btn.dataset.section] > 0));
+  });
+  // A single section needs no tab bar
+  const navEl = document.getElementById('resultsNav');
+  if (navEl) navEl.classList.toggle('rq-hide', available.length < 2);
+
+  // Show the first section that has content (fall back to summary when everything is empty)
+  const first = available[0] || 'summary';
   RESULTS_SECTION_IDS.forEach(secId => {
     const el = getResultsSectionEl(secId);
-    if (el) {
-      if (secId === 'summary') el.classList.remove('hidden');
-      else el.classList.add('hidden');
-    }
+    if (el) el.classList.toggle('hidden', secId !== first);
   });
-  setActiveResultsNav('summary');
+  activeResultsSection = null;
+  setActiveResultsNav(first);
 
   // Remove the old IntersectionObserver (no longer needed)
   if (resultsObserver) {
