@@ -830,65 +830,210 @@ async function renderSubjectLibrary() {
 }
 
 const LIBRARY_CHAT_STOP_WORDS = new Set([
-  'about', 'after', 'again', 'also', 'are', 'can', 'could', 'did', 'does', 'for',
-  'from', 'have', 'how', 'into', 'is', 'its', 'more', 'please', 'tell', 'that',
-  'the', 'their', 'them', 'then', 'there', 'these', 'this', 'those', 'was', 'what',
-  'when', 'where', 'which', 'who', 'why', 'with', 'would', 'you', 'your',
+  'about', 'after', 'again', 'also', 'and', 'are', 'can', 'could', 'did', 'does', 'for',
+  'from', 'give', 'have', 'how', 'into', 'its', 'make', 'more', 'please', 'show', 'tell',
+  'that', 'the', 'their', 'them', 'then', 'there', 'these', 'this', 'those', 'was', 'what',
+  'when', 'where', 'which', 'who', 'why', 'with', 'would', 'you', 'your', 'can', 'me', 'my',
+  'summarize', 'summarise', 'summary', 'explain', 'explanation', 'describe', 'discuss',
+  'list', 'outline', 'review', 'quiz', 'create', 'generate', 'write', 'help', 'file',
+  'files', 'saved', 'save', 'uploaded', 'upload', 'library', 'notes', 'note', 'based',
+  'related', 'regarding', 'subject', 'title', 'topic', 'lesson', 'module', 'chapter',
+  'unit', 'week', 'wk', 'part', 'session', 'lecture', 'of', 'on', 'in', 'to', 'it', 'is',
+  'a', 'an', 'i', 'a', 'all', 'key', 'main', 'points', 'important',
 ]);
+
+// Words that mean the student wants the whole document handled, not one fact.
+const LIBRARY_CHAT_WHOLE_DOC_PATTERN = /\b(summar(?:y|ize|ise|ies)|overview|outline|recap|review|reviewer|key (?:points|takeaways|concepts)|main (?:points|ideas)|explain (?:this|the) (?:lesson|file|lecture|module|chapter|week)|quiz|flashcards?)\b/i;
+
+// "week 3", "wk3", "w3", "week-03", "lesson 4", "module 2", "chapter 5", "unit 1" ...
+const LIBRARY_CHAT_REF_PATTERN = /\b(week|wk|w|lesson|lec|lecture|module|mod|chapter|ch|unit|topic|session|part|quarter|q|midterm|prelim|finals?)[\s._#-]*0*(\d{1,3})\b/gi;
+
+const LIBRARY_CHAT_REF_ALIASES = {
+  wk: 'week', w: 'week',
+  lec: 'lecture', lecture: 'lecture',
+  mod: 'module', ch: 'chapter',
+  q: 'quarter', finals: 'final',
+};
+
+function normalizeLibraryRefKind(kind) {
+  const lower = String(kind || '').toLocaleLowerCase();
+  return LIBRARY_CHAT_REF_ALIASES[lower] || lower;
+}
+
+function extractLibraryChatRefs(text) {
+  const refs = [];
+  const seen = new Set();
+  const source = String(text || '');
+  LIBRARY_CHAT_REF_PATTERN.lastIndex = 0;
+  let match;
+  while ((match = LIBRARY_CHAT_REF_PATTERN.exec(source))) {
+    const ref = { kind: normalizeLibraryRefKind(match[1]), number: String(parseInt(match[2], 10)) };
+    const key = `${ref.kind}:${ref.number}`;
+    if (!seen.has(key)) { seen.add(key); refs.push(ref); }
+  }
+  return refs;
+}
+
+function libraryChatRefsMatch(haystackRefs, wanted) {
+  return haystackRefs.some(ref => {
+    if (ref.number !== wanted.number) return false;
+    if (ref.kind === wanted.kind) return true;
+    // Treat lesson / lecture / module / session / topic as interchangeable class-meeting labels.
+    const meeting = new Set(['week', 'lesson', 'lecture', 'module', 'session', 'topic', 'unit']);
+    return meeting.has(ref.kind) && meeting.has(wanted.kind);
+  });
+}
+
+function libraryChatInitials(text) {
+  return String(text || '')
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(word => word.length > 0 && !LIBRARY_CHAT_STOP_WORDS.has(word.toLocaleLowerCase()))
+    .map(word => word[0])
+    .join('')
+    .toLocaleLowerCase();
+}
+
+function libraryChatWords(text) {
+  return String(text || '').toLocaleLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+}
+
+function libraryRecordBody(record) {
+  const searchText = String(record.searchText || '').trim();
+  const text = String(record.text || '').trim();
+  if (searchText && text && (searchText === text || searchText.includes(text))) return searchText;
+  if (text && searchText && text.includes(searchText)) return text;
+  return [text, searchText].filter(Boolean).join('\n\n');
+}
+
+// Pick up to `budget` characters. When the document is longer than the budget,
+// spread the sample across the whole thing so a summary covers beginning to end.
+function pickLibraryExcerpt(body, budget, { wholeDoc, terms }) {
+  if (body.length <= budget) return body.trim();
+  if (wholeDoc) {
+    const slices = 4;
+    const size = Math.floor(budget / slices);
+    const parts = [];
+    for (let i = 0; i < slices; i++) {
+      const from = Math.floor(((body.length - size) * i) / (slices - 1));
+      parts.push(body.slice(from, from + size).trim());
+    }
+    return parts.join('\n[…]\n');
+  }
+  const lower = body.toLocaleLowerCase();
+  const firstMatch = terms.map(term => lower.indexOf(term)).filter(index => index >= 0).sort((a, b) => a - b)[0] || 0;
+  const from = Math.max(0, firstMatch - 400);
+  return body.slice(from, from + budget).trim();
+}
 
 async function getSubjectLibraryContext(question) {
   const records = await subjectLibraryRequest('readonly', 'getAll');
-  const terms = [...new Set(
-    question.toLocaleLowerCase().split(/[^\p{L}\p{N}]+/u)
-      .filter(term => term.length > 2 && !LIBRARY_CHAT_STOP_WORDS.has(term))
-  )];
-  if (!terms.length) return [];
+  const questionLower = question.toLocaleLowerCase();
+  const wantedRefs = extractLibraryChatRefs(question);
+  const wholeDoc = LIBRARY_CHAT_WHOLE_DOC_PATTERN.test(question);
 
-  const matches = records.map(record => {
-    const title = `${record.title || ''} ${record.fileName || ''}`.toLocaleLowerCase();
-    const subject = String(record.subject || '').toLocaleLowerCase();
-    const body = [record.text, record.searchText].filter(Boolean).join('\n\n');
-    const searchableBody = body.toLocaleLowerCase();
+  // Keep short codes like "sp" or "ai", but drop filler words and the "week 3" tokens
+  // (those are handled as references above so "3" never matches random text).
+  const refWords = new Set(['week', 'wk', 'w', 'lesson', 'lec', 'lecture', 'module', 'mod', 'chapter', 'ch', 'unit', 'topic', 'session', 'part']);
+  const questionWords = libraryChatWords(question);
+  const terms = [...new Set(questionWords.filter(term => {
+    if (LIBRARY_CHAT_STOP_WORDS.has(term) || refWords.has(term)) return false;
+    if (/^\d+$/.test(term)) return false;
+    return term.length >= 2;
+  }))];
+  if (!terms.length && !wantedRefs.length) return { sources: [], unreadable: [] };
+
+  const scored = records.map(record => {
+    const titleText = `${record.title || ''} ${record.fileName || ''}`;
+    const titleLower = titleText.toLocaleLowerCase();
+    const titleWords = libraryChatWords(titleText);
+    const subjectText = String(record.subject || '');
+    const subjectLower = subjectText.toLocaleLowerCase();
+    const subjectWords = libraryChatWords(subjectText);
+    const initials = new Set([libraryChatInitials(subjectText), libraryChatInitials(record.title)].filter(value => value.length >= 2));
+    const body = libraryRecordBody(record);
+    const bodyLower = body.toLocaleLowerCase();
+    const titleRefs = extractLibraryChatRefs(`${titleText} ${subjectText}`);
+
     let score = 0;
-    let matchingTerms = 0;
+    let strong = 0;      // matches in title / file name / subject (what the student actually named)
+    let termStrong = 0;  // same, but from words/codes the student typed (not week numbers)
+    let matchedTerms = 0;
+
     for (const term of terms) {
       let found = false;
-      if (title.includes(term)) {
-        score += 4;
-        found = true;
-      }
-      if (subject.includes(term)) {
-        score += 3;
-        found = true;
-      }
-      if (searchableBody.includes(term)) {
-        score += 1;
-        found = true;
-      }
-      if (found) matchingTerms++;
+      const strongBefore = strong;
+      if (titleWords.includes(term)) { score += 6; strong++; found = true; }
+      else if (term.length > 3 && titleLower.includes(term)) { score += 3; strong++; found = true; }
+      if (subjectWords.includes(term)) { score += 5; strong++; found = true; }
+      else if (term.length > 3 && subjectLower.includes(term)) { score += 2; strong++; found = true; }
+      if (initials.has(term)) { score += 5; strong++; found = true; }
+      if (term.length > 2 && bodyLower.includes(term)) { score += 1; found = true; }
+      if (found) matchedTerms++;
+      if (strong > strongBefore) termStrong++;
     }
-    if (!matchingTerms || !body.trim()) return null;
 
-    const firstMatch = terms
-      .map(term => searchableBody.indexOf(term))
-      .filter(index => index >= 0)
-      .sort((a, b) => a - b)[0] || 0;
-    const start = Math.max(0, firstMatch - 300);
-    const excerpt = body.slice(start, start + 3200).trim();
-    const label = `${record.title || record.fileName || 'Untitled'}${record.subject ? ` — ${record.subject}` : ''}`;
-    return { score: score + matchingTerms, label, excerpt };
+    let refHit = false;
+    if (wantedRefs.length) {
+      const hits = wantedRefs.filter(ref => libraryChatRefsMatch(titleRefs, ref)).length;
+      if (hits) { score += 12 * hits; strong += hits; refHit = true; }
+      else if (titleRefs.length) return null; // names a different week/lesson number — wrong file
+    }
+
+    // "Summarize this file" style questions that quote the exact title.
+    const cleanTitle = String(record.title || '').toLocaleLowerCase().trim();
+    if (cleanTitle.length > 3 && questionLower.includes(cleanTitle)) { score += 15; strong += 2; }
+
+    if (!matchedTerms && !refHit) return null;
+    return { record, body, score, strong, termStrong, refHit, matchedTerms };
   }).filter(Boolean).sort((a, b) => b.score - a.score);
 
+  const unreadable = [];
+  const readable = [];
+  for (const item of scored) {
+    if (item.body.trim()) readable.push(item);
+    else if (item.strong > 0 && (!wantedRefs.length || item.refHit) && unreadable.length < 2) {
+      unreadable.push(`${item.record.title || item.record.fileName || 'Untitled'}${item.record.subject ? ` — ${item.record.subject}` : ''}`);
+    }
+  }
+  if (!readable.length) return { sources: [], unreadable };
+
+  // The student named a specific file (subject / title / week) → focus the answer on it.
+  const top = readable[0];
+  const second = readable[1];
+  const targeted = top.strong > 0 && (top.refHit || !second || top.score >= second.score * 1.4 || top.strong > second.strong);
+
+  const CONTEXT_BUDGET = 17500; // /api/chat accepts 20000 chars including labels
   const selected = [];
   let contextLength = 0;
-  for (const match of matches) {
-    const source = `[${match.label}]\n${match.excerpt}`;
-    if (contextLength + source.length > 16000) continue;
-    selected.push({ label: match.label, content: match.excerpt });
+  const label = item => `${item.record.title || item.record.fileName || 'Untitled'}${item.record.subject ? ` — ${item.record.subject}` : ''}`;
+
+  if (targeted) {
+    const primaryBudget = readable.length > 1 && !top.refHit ? 12000 : 15000;
+    const content = pickLibraryExcerpt(top.body, primaryBudget, { wholeDoc, terms });
+    selected.push({ label: label(top), content, primary: true });
+    contextLength += content.length + label(top).length + 12;
+    // Add a little supporting material from other strongly matching files.
+    for (const item of readable.slice(1)) {
+      if (selected.length >= 3) break;
+      if (item.termStrong === 0 || (wantedRefs.length && !item.refHit)) continue;
+      const room = CONTEXT_BUDGET - contextLength - 200;
+      if (room < 1500) break;
+      const content2 = pickLibraryExcerpt(item.body, Math.min(3500, room), { wholeDoc: false, terms });
+      selected.push({ label: label(item), content: content2 });
+      contextLength += content2.length + label(item).length + 12;
+    }
+    return { sources: selected, unreadable, targeted: true };
+  }
+
+  for (const item of readable) {
+    const content = pickLibraryExcerpt(item.body, 3200, { wholeDoc: false, terms });
+    const source = `[${label(item)}]\n${content}`;
+    if (contextLength + source.length > CONTEXT_BUDGET) continue;
+    selected.push({ label: label(item), content });
     contextLength += source.length;
     if (selected.length >= 6) break;
   }
-  return selected;
+  return { sources: selected, unreadable, targeted: false };
 }
 
 let libraryChatBusy = false;
@@ -1231,12 +1376,16 @@ async function runLibraryChat(question) {
   if (messages) messages.scrollTop = messages.scrollHeight;
 
   try {
-    const sources = await getSubjectLibraryContext(question);
+    const { sources, unreadable, targeted } = await getSubjectLibraryContext(question);
     const formData = new FormData();
     formData.append('question', question);
-    formData.append('context', sources.map((source, index) =>
-      `[${index + 1}] ${source.label}\n${source.content}`
-    ).join('\n\n'));
+    const contextParts = sources.map((source, index) =>
+      `[${index + 1}] ${source.label}${source.primary ? ' (PRIMARY: the file the student asked about)' : ''}\n${source.content}`
+    );
+    if (unreadable.length) {
+      contextParts.push(`NOTE: These saved items match the student's request but have no readable text (image or unindexed file): ${unreadable.join('; ')}.`);
+    }
+    formData.append('context', contextParts.join('\n\n').slice(0, 19500));
     const result = await apiCall(API_ENDPOINTS.chat, { formData });
     pending.remove();
     appendLibraryChatMessage('assistant', result.answer, sources);
