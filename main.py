@@ -588,7 +588,7 @@ summary: array of concise strings
 flashcards: array of objects with term and definition strings
 quiz: array of objects with type, question, answer, and options only for multiplechoice
 
-Create up to {flashcard_count} flashcards.
+{('Create up to ' + str(flashcard_count) + ' flashcards.') if flashcard_count > 0 else 'Do NOT create flashcards: return an empty flashcards array.'}
 Requested quiz counts (produce EXACTLY these counts when the notes contain enough information): {json.dumps(quiz_types)}.
 Use ONLY these exact type values: truefalse, identification, enumeration, multiplechoice.
 IMPORTANT TYPE RULES:
@@ -877,7 +877,7 @@ async def generate_reviewer(request: Request):
 
     # Safe coercions — never 422 on empty string / None / "abc"
     try:
-        num_flashcards = max(1, min(int(num_flashcards_raw or 10), 50))
+        num_flashcards = max(0, min(int(num_flashcards_raw if num_flashcards_raw not in (None, '') else 10), 50))
     except (TypeError, ValueError):
         num_flashcards = 10
 

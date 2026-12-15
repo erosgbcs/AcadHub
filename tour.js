@@ -45,9 +45,9 @@
       padding: 8,
     },
     {
-      selector: '#flashcardSlider',
+      selector: '#configToggle',
       title: 'Configure your reviewer',
-      body: 'Choose how many flashcards and which quiz types you want. Then press Generate.',
+      body: 'Tap Edit and choose how many flashcards and quiz questions you want (up to 50 each). Your choices are remembered. Then press Generate.',
       placement: 'bottom',
       padding: 8,
       tab: 'reviewer',

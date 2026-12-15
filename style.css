@@ -5648,3 +5648,14 @@ html.light .cfg-summary-edit { color: #4338ca; }
 .gen-steps li.done i { color: #10b981; }
 .gen-progress-foot { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-top: 1rem; padding-top: .85rem; border-top: 1px solid var(--border-card); font-size: .7rem; color: var(--text-secondary); }
 .gen-cancel { display: inline-flex; align-items: center; gap: .4rem; padding: .5rem .9rem; border-radius: .75rem; font-size: .75rem; font-weight: 600; cursor: pointer; color: #fb7185; background: rgba(244,63,94,.1); border: 1px solid rgba(244,63,94,.3); }
+
+/* Config: all-off start state + attention cue */
+.quiz-pills { grid-template-columns: 1fr; }
+@media (min-width: 640px) { .quiz-pills { grid-template-columns: repeat(2, 1fr); } }
+.quiz-pill { min-height: 2.9rem; font-size: .85rem; }
+.quiz-pill input[type="number"] { width: 3.4rem; font-size: .85rem; padding: .3rem .25rem; }
+.quiz-pill input[type="number"]::-webkit-inner-spin-button { opacity: 1; }
+.cfg-attention { animation: cfgShake .5s ease, cfgGlow 1.6s ease; }
+@keyframes cfgShake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-6px)} 40%{transform:translateX(6px)} 60%{transform:translateX(-4px)} 80%{transform:translateX(4px)} }
+@keyframes cfgGlow { 0%,100%{box-shadow:none} 30%{box-shadow:0 0 0 3px rgba(245,158,11,.55)} }
+@media (prefers-reduced-motion: reduce) { .cfg-attention { animation: none; box-shadow: 0 0 0 3px rgba(245,158,11,.55); } }

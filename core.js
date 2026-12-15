@@ -1319,60 +1319,126 @@ function updateCounter() {
   if (wc) wc.textContent = '~' + (v.trim() ? v.trim().split(/\s+/).length : 0) + ' words';
 }
 
-function updateFlashcardCount(v) {
-  const display = document.getElementById('flashcardCountDisplay');
-  if (display) display.textContent = v;
-  const hidden = document.getElementById('numFlashcards');
-  if (hidden) hidden.value = v;
-  updateSummaryLine();
+const REVIEWER_CONFIG_KEY = 'acadhub_reviewer_config';
+const REVIEWER_CONFIG_FIELDS = [
+  { use: 'useFlashcards',      num: 'numFlashcards',      key: 'flashcards',     label: 'flashcard' },
+  { use: 'useTrueFalse',       num: 'numTrueFalse',       key: 'truefalse',      label: 'True/False' },
+  { use: 'useIdentification',  num: 'numIdentification',  key: 'identification', label: 'identification' },
+  { use: 'useEnumeration',     num: 'numEnumeration',     key: 'enumeration',    label: 'enumeration' },
+  { use: 'useMultipleChoice',  num: 'numMultipleChoice',  key: 'multiplechoice', label: 'multiple choice' }
+];
+const MAX_PER_TYPE = 50;
+
+function clampCount(v) {
+  const n = parseInt(v, 10);
+  if (!Number.isFinite(n) || n < 0) return 0;
+  return Math.min(n, MAX_PER_TYPE);
+}
+
+// Effective counts: a type only counts when it is ticked AND has a value above 0.
+function getReviewerConfig() {
+  const counts = {};
+  let total = 0;
+  REVIEWER_CONFIG_FIELDS.forEach(f => {
+    const cb = document.getElementById(f.use);
+    const num = document.getElementById(f.num);
+    const n = cb && cb.checked ? clampCount(num && num.value) : 0;
+    counts[f.key] = n;
+    total += n;
+  });
+  return { counts, total };
+}
+
+function syncPill(f, count) {
+  const cb = document.getElementById(f.use);
+  const num = document.getElementById(f.num);
+  if (num) num.value = count;
+  if (cb) {
+    cb.checked = count > 0;
+    const pill = cb.closest('.quiz-pill');
+    if (pill) pill.classList.toggle('active', cb.checked);
+  }
 }
 
 function toggleQuizPillClass(pill) {
   if (!pill) return;
   const cb = pill.querySelector('input[type="checkbox"]');
+  const num = pill.querySelector('input[type="number"]');
   if (cb) pill.classList.toggle('active', cb.checked);
+  // Ticked with nothing entered yet → jump straight to the number field
+  if (cb && cb.checked && num && clampCount(num.value) === 0) {
+    num.value = '';
+    setTimeout(() => { try { num.focus(); } catch (e) {} }, 0);
+  }
+  updateSummaryLine();
+}
+
+// Typing a number ticks/unticks its checkbox and clamps to 0–50
+function onQuizCountInput(input) {
+  if (input.value !== '') {
+    const n = clampCount(input.value);
+    if (String(n) !== input.value) input.value = n;
+  }
+  const cb = input.closest('.quiz-pill')?.querySelector('input[type="checkbox"]');
+  const n = clampCount(input.value);
+  if (cb) {
+    cb.checked = n > 0;
+    cb.closest('.quiz-pill').classList.toggle('active', cb.checked);
+  }
   updateSummaryLine();
 }
 
 function updateSummaryLine() {
-  // Flashcard count
-  const slider = document.getElementById('flashcardSlider');
-  const cards = slider ? parseInt(slider.value) || 0 : 0;
-
-  // Quiz item count — sum all checked pill inputs
-  let quiz = 0;
-  ['useTrueFalse', 'useIdentification', 'useEnumeration', 'useMultipleChoice'].forEach(id => {
-    const cb = document.getElementById(id);
-    if (cb && cb.checked) {
-      const num = document.getElementById('num' + id.slice(3)); // useTrueFalse → numTrueFalse
-      quiz += parseInt(num?.value) || 0;
-    }
-  });
+  const { counts, total } = getReviewerConfig();
+  const quiz = counts.truefalse + counts.identification + counts.enumeration + counts.multiplechoice;
 
   const preview = document.getElementById('genPreview');
-  if (preview) preview.textContent = `${cards} cards · ${quiz} quiz`;
+  if (preview) preview.textContent = total ? `${counts.flashcards} cards · ${quiz} quiz` : 'Set up first';
 
   const summary = document.getElementById('configSummaryText');
   if (summary) {
     const parts = [];
-    if (cards) parts.push(`${cards} flashcard${cards === 1 ? '' : 's'}`);
+    if (counts.flashcards) parts.push(`${counts.flashcards} flashcard${counts.flashcards === 1 ? '' : 's'}`);
     if (quiz) parts.push(`${quiz} question${quiz === 1 ? '' : 's'}`);
-    summary.textContent = parts.join(' · ') || 'Nothing selected';
+    summary.textContent = parts.join(' · ') || 'Not set — tap Edit';
   }
+}
+
+function saveReviewerConfig() {
+  const { counts } = getReviewerConfig();
+  safeLocalStorageSet(REVIEWER_CONFIG_KEY, counts);
+}
+
+function loadReviewerConfig() {
+  const saved = safeLocalStorageGet(REVIEWER_CONFIG_KEY, null);
+  if (!saved || typeof saved !== 'object') return;
+  REVIEWER_CONFIG_FIELDS.forEach(f => syncPill(f, clampCount(saved[f.key])));
+}
+
+function openConfigPanel() {
+  const body = document.getElementById('configBody');
+  const btn = document.getElementById('configToggle');
+  if (!body || !btn) return;
+  body.classList.remove('hidden');
+  btn.setAttribute('aria-expanded', 'true');
+  btn.classList.add('open');
 }
 
 function toggleConfigPanel() {
   const body = document.getElementById('configBody');
-  const btn = document.getElementById('configToggle');
-  if (!body || !btn) return;
-  const open = body.classList.toggle('hidden') === false;
-  btn.setAttribute('aria-expanded', String(open));
-  btn.classList.toggle('open', open);
+  if (!body) return;
+  if (body.classList.contains('hidden')) openConfigPanel();
+  else {
+    body.classList.add('hidden');
+    const btn = document.getElementById('configToggle');
+    if (btn) { btn.setAttribute('aria-expanded', 'false'); btn.classList.remove('open'); }
+  }
 }
 
 // Initialize listeners once DOM is ready
 function initReviewerRedesign() {
   updateCounter();
+  loadReviewerConfig();
   updateSummaryLine();
 }
 window.addEventListener('DOMContentLoaded', initReviewerRedesign);
@@ -1385,6 +1451,20 @@ async function handleGenerate() {
   
   if (!notes && !hasFile) {
     showNotification('Please paste notes or upload a document.', 'warning');
+    return;
+  }
+
+  // Nothing chosen yet → ask the user to configure first
+  if (getReviewerConfig().total === 0) {
+    showNotification('Choose what to generate first — set at least one amount (up to 50 each).', 'warning');
+    openConfigPanel();
+    const card = document.getElementById('configCard');
+    if (card) {
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      card.classList.remove('cfg-attention');
+      void card.offsetWidth;
+      card.classList.add('cfg-attention');
+    }
     return;
   }
 
@@ -1484,15 +1564,16 @@ async function runGenerateWithMeta(meta = {}) {
 
     filesToUpload.forEach(f => formData.append('file', f, f.name));
     
+    const { counts: genCounts } = getReviewerConfig();
     const quizTypes = {
-      truefalse: document.getElementById('useTrueFalse').checked ? parseInt(document.getElementById('numTrueFalse').value) || 0 : 0,
-      identification: document.getElementById('useIdentification').checked ? parseInt(document.getElementById('numIdentification').value) || 0 : 0,
-      enumeration: document.getElementById('useEnumeration').checked ? parseInt(document.getElementById('numEnumeration').value) || 0 : 0,
-      multiplechoice: document.getElementById('useMultipleChoice').checked ? parseInt(document.getElementById('numMultipleChoice').value) || 0 : 0
+      truefalse: genCounts.truefalse,
+      identification: genCounts.identification,
+      enumeration: genCounts.enumeration,
+      multiplechoice: genCounts.multiplechoice
     };
     
     formData.append('quiz_types', JSON.stringify(quizTypes));
-formData.append('num_flashcards', String(document.getElementById('numFlashcards')?.value || '10'));
+formData.append('num_flashcards', String(genCounts.flashcards));
 formData.append('use_internet', String(!!document.getElementById('useInternet')?.checked));
 formData.append('enrich_count', String(document.getElementById('enrichCount')?.value || '5'));
     
@@ -1584,6 +1665,7 @@ formData.append('enrich_count', String(document.getElementById('enrichCount')?.v
       count: 0,
     });
 
+    saveReviewerConfig();   // remember the user's choices for next time
     showNotification('Study materials generated successfully!', 'success');
     
   } catch (err) {

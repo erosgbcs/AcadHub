@@ -19,7 +19,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
   <!-- Custom CSS -->
-  <link rel="stylesheet" href="style.css?v=9" />
+  <link rel="stylesheet" href="style.css?v=10" />
   <link rel="stylesheet" href="social.css?v=2" />
 </head>
 <body>
@@ -558,7 +558,7 @@
     <span class="cfg-summary-icon"><i class="fa-solid fa-sliders"></i></span>
     <span class="cfg-summary-text">
       <span class="cfg-summary-label">Step 2 · What to generate</span>
-      <span id="configSummaryText" class="cfg-summary-value">10 flashcards · 11 questions</span>
+      <span id="configSummaryText" class="cfg-summary-value">Not set — tap Edit</span>
     </span>
     <span class="cfg-summary-edit">Edit <i class="fa-solid fa-chevron-down"></i></span>
   </button>
@@ -588,50 +588,40 @@
     <p class="mt-2 opacity-50">The score measures source grounding and answer consistency. It cannot prove semantic accuracy.</p>
   </div>
 
-  <!-- Flashcard slider -->
-  <div class="mb-4">
-    <div class="flex items-center justify-between mb-2">
-      <label class="text-xs font-semibold flex items-center gap-1">
-        <i class="fa-solid fa-clone text-cyan-400"></i>Flashcards
-      </label>
-      <span id="flashcardCountDisplay" class="text-sm font-bold text-cyan-400">10</span>
-    </div>
-    <input type="range" id="flashcardSlider" min="1" max="30" value="10" oninput="updateFlashcardCount(this.value)" />
-    <input type="hidden" id="numFlashcards" value="10" />
-    <div class="flex justify-between text-[10px] opacity-40 mt-1">
-      <span>1</span><span>15</span><span>30</span>
-    </div>
-  </div>
-
-  <!-- Quiz type pills -->
+  <!-- What to generate: every type starts off at 0 (max 50 each) -->
   <div>
     <label class="block text-xs font-semibold mb-2 flex items-center gap-1">
-      <i class="fa-solid fa-circle-question text-teal-400"></i>Quiz questions
+      <i class="fa-solid fa-list-check text-teal-400"></i>Choose what to generate <span class="opacity-50 font-normal">(max 50 each)</span>
     </label>
     <div class="quiz-pills">
-      <label class="quiz-pill active">
-        <input type="checkbox" id="useTrueFalse" checked onclick="event.stopPropagation(); toggleQuizPillClass(this.closest('.quiz-pill'))" />
+      <label class="quiz-pill">
+        <input type="checkbox" id="useFlashcards" onclick="event.stopPropagation(); toggleQuizPillClass(this.closest('.quiz-pill'))" />
+        <span class="flex-1">Flashcards</span>
+        <input type="number" id="numFlashcards" value="0" min="0" max="50" placeholder="0" inputmode="numeric" onclick="event.stopPropagation()" oninput="onQuizCountInput(this)" />
+      </label>
+      <label class="quiz-pill">
+        <input type="checkbox" id="useTrueFalse" onclick="event.stopPropagation(); toggleQuizPillClass(this.closest('.quiz-pill'))" />
         <span class="flex-1">True / False</span>
-        <input type="number" id="numTrueFalse" value="3" min="0" max="50" onclick="event.stopPropagation()" oninput="updateSummaryLine()" />
+        <input type="number" id="numTrueFalse" value="0" min="0" max="50" placeholder="0" inputmode="numeric" onclick="event.stopPropagation()" oninput="onQuizCountInput(this)" />
       </label>
-      <label class="quiz-pill active">
-        <input type="checkbox" id="useIdentification" checked onclick="event.stopPropagation(); toggleQuizPillClass(this.closest('.quiz-pill'))" />
+      <label class="quiz-pill">
+        <input type="checkbox" id="useIdentification" onclick="event.stopPropagation(); toggleQuizPillClass(this.closest('.quiz-pill'))" />
         <span class="flex-1">Identification</span>
-        <input type="number" id="numIdentification" value="3" min="0" max="50" onclick="event.stopPropagation()" oninput="updateSummaryLine()" />
+        <input type="number" id="numIdentification" value="0" min="0" max="50" placeholder="0" inputmode="numeric" onclick="event.stopPropagation()" oninput="onQuizCountInput(this)" />
       </label>
-      <label class="quiz-pill active">
-        <input type="checkbox" id="useEnumeration" checked onclick="event.stopPropagation(); toggleQuizPillClass(this.closest('.quiz-pill'))" />
+      <label class="quiz-pill">
+        <input type="checkbox" id="useEnumeration" onclick="event.stopPropagation(); toggleQuizPillClass(this.closest('.quiz-pill'))" />
         <span class="flex-1">Enumeration</span>
-        <input type="number" id="numEnumeration" value="2" min="0" max="50" onclick="event.stopPropagation()" oninput="updateSummaryLine()" />
+        <input type="number" id="numEnumeration" value="0" min="0" max="50" placeholder="0" inputmode="numeric" onclick="event.stopPropagation()" oninput="onQuizCountInput(this)" />
       </label>
-      <label class="quiz-pill active">
-        <input type="checkbox" id="useMultipleChoice" checked onclick="event.stopPropagation(); toggleQuizPillClass(this.closest('.quiz-pill'))" />
+      <label class="quiz-pill">
+        <input type="checkbox" id="useMultipleChoice" onclick="event.stopPropagation(); toggleQuizPillClass(this.closest('.quiz-pill'))" />
         <span class="flex-1">Multiple Choice</span>
-        <input type="number" id="numMultipleChoice" value="3" min="0" max="50" onclick="event.stopPropagation()" oninput="updateSummaryLine()" />
+        <input type="number" id="numMultipleChoice" value="0" min="0" max="50" placeholder="0" inputmode="numeric" onclick="event.stopPropagation()" oninput="onQuizCountInput(this)" />
       </label>
     </div>
+    <p class="text-[10px] opacity-50 mt-2">Your choices are remembered after you generate.</p>
   </div>
-
   </div><!-- /#configBody -->
 
   <!-- Hidden back-compat controls -->
@@ -649,7 +639,7 @@
             style="display:flex;align-items:center;justify-content:center;gap:0.4rem;">
       <i class="fa-solid fa-wand-magic-sparkles"></i>
       <span id="btnContent">Generate</span>
-      <span id="genPreview" class="opacity-70 font-normal text-xs">10 cards · 11 quiz</span>
+      <span id="genPreview" class="opacity-70 font-normal text-xs">Set up first</span>
     </button>
   
   </div>
@@ -2163,7 +2153,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="sounds.js"></script>
   <script src="particles.js"></script>
-  <script src="core.js?v=8"></script>
+  <script src="core.js?v=9"></script>
   <script src="study.js?v=7"></script>
   <script src="app.js?v=6"></script>
   <script src="social.js?v=3"></script>
