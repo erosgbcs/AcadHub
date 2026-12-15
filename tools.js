@@ -988,6 +988,72 @@ function appendInlineChatMarkdown(parent, text) {
   if (cursor < text.length) parent.appendChild(document.createTextNode(text.slice(cursor)));
 }
 
+function splitChatTableRow(line) {
+  let row = String(line || '').trim();
+  if (row.startsWith('|')) row = row.slice(1);
+  if (row.endsWith('|') && !row.endsWith('\\|')) row = row.slice(0, -1);
+  const cells = [];
+  let current = '';
+  for (let i = 0; i < row.length; i++) {
+    if (row[i] === '\\' && row[i + 1] === '|') { current += '|'; i++; }
+    else if (row[i] === '|') { cells.push(current.trim()); current = ''; }
+    else current += row[i];
+  }
+  cells.push(current.trim());
+  return cells;
+}
+
+function isChatTableSeparator(line) {
+  if (!line || !line.includes('-')) return false;
+  const cells = splitChatTableRow(line);
+  return cells.length > 0 && cells.every(cell => /^:?-{1,}:?$/.test(cell));
+}
+
+function isChatTableStart(lines, index) {
+  const header = lines[index];
+  return !!header && header.includes('|') && isChatTableSeparator(lines[index + 1]);
+}
+
+function buildChatTable(lines, startIndex) {
+  const headers = splitChatTableRow(lines[startIndex]);
+  const aligns = splitChatTableRow(lines[startIndex + 1]).map(cell => {
+    const left = cell.startsWith(':');
+    const right = cell.endsWith(':');
+    return left && right ? 'center' : right ? 'right' : left ? 'left' : '';
+  });
+  const table = document.createElement('table');
+  const thead = document.createElement('thead');
+  const headRow = document.createElement('tr');
+  headers.forEach((text, col) => {
+    const th = document.createElement('th');
+    th.scope = 'col';
+    if (aligns[col]) th.style.textAlign = aligns[col];
+    appendInlineChatMarkdown(th, text);
+    headRow.appendChild(th);
+  });
+  thead.appendChild(headRow);
+  table.appendChild(thead);
+  const tbody = document.createElement('tbody');
+  let next = startIndex + 2;
+  while (next < lines.length && lines[next].trim() && lines[next].includes('|')) {
+    const cells = splitChatTableRow(lines[next]);
+    const tr = document.createElement('tr');
+    for (let col = 0; col < headers.length; col++) {
+      const td = document.createElement('td');
+      if (aligns[col]) td.style.textAlign = aligns[col];
+      appendInlineChatMarkdown(td, (cells[col] || '').replace(/<br\s*\/?>/gi, ' '));
+      tr.appendChild(td);
+    }
+    tbody.appendChild(tr);
+    next++;
+  }
+  table.appendChild(tbody);
+  const wrap = document.createElement('div');
+  wrap.className = 'chat-table-wrap';
+  wrap.appendChild(table);
+  return { element: wrap, nextIndex: next };
+}
+
 function renderChatMarkdown(container, markdown) {
   const lines = String(markdown || '').replace(/\r\n?/g, '\n').split('\n');
   let paragraph = [];
@@ -1032,6 +1098,15 @@ function renderChatMarkdown(container, markdown) {
       continue;
     }
 
+    if (isChatTableStart(lines, index)) {
+      flushParagraph();
+      closeList();
+      const built = buildChatTable(lines, index);
+      container.appendChild(built.element);
+      index = built.nextIndex - 1;
+      continue;
+    }
+
     const heading = line.match(/^(#{1,4})\s+(.+)$/);
     if (heading) {
       flushParagraph();
@@ -1039,6 +1114,13 @@ function renderChatMarkdown(container, markdown) {
       const block = document.createElement(`h${Math.min(heading[1].length + 1, 5)}`);
       appendInlineChatMarkdown(block, heading[2]);
       container.appendChild(block);
+      continue;
+    }
+
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) {
+      flushParagraph();
+      closeList();
+      container.appendChild(document.createElement('hr'));
       continue;
     }
 
