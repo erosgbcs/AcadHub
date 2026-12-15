@@ -10,6 +10,7 @@ import base64
 import io
 import json
 import os
+import random
 import re
 import time
 import urllib.error
@@ -303,7 +304,28 @@ def normalize_materials(result: dict) -> dict:
                 item["answer"] = match
         quiz.append(item)
     result["quiz"] = quiz
+    _balance_correct_positions(quiz)
     return result
+
+
+def _balance_correct_positions(quiz: list) -> None:
+    """LLMs almost always list the correct choice first (A). Spread the correct answer
+    evenly across A–D in random order, and shuffle the distractors, so it isn't guessable."""
+    mcqs = [q for q in quiz if q.get("type") == "multiplechoice" and q.get("options")]
+    if not mcqs:
+        return
+    slots: list[int] = []
+    for q in mcqs:
+        n = len(q["options"])
+        if not slots:
+            slots = list(range(4))
+            random.shuffle(slots)      # a fresh random "deck" of positions each round
+        target = slots.pop() % n
+        correct = q["answer"]
+        others = [o for o in q["options"] if o != correct]
+        random.shuffle(others)
+        others.insert(target, correct)
+        q["options"] = others
 
 
 def assess_quality(materials: dict, source_text: str) -> dict:
