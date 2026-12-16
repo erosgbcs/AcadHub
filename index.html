@@ -5,7 +5,7 @@
   <script>/* Landing page comes first; deep links and in-app reloads stay in the app */
   (function(){try{if(location.search||location.hash)sessionStorage.setItem('ah_app','1');else if(!sessionStorage.getItem('ah_app'))location.replace('landing.html');}catch(e){}})();</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#0f857a" />
+  <meta name="theme-color" content="#6366f1" />
   <title>AcadHub Suite | Smart Academic Workspace</title>
 
   <!-- Tailwind CSS (compiled locally) -->
@@ -75,7 +75,7 @@
     <div>
       <h1 style="font-size:1.8rem;margin-bottom:0.5rem;">Server is waking up <i class="fa-solid fa-mug-hot ml-2"></i></h1>
       <p style="margin-bottom:1.5rem;">The backend is cold-starting. Please tap below once it's ready.</p>
-      <button id="retryWakeBtn" onclick="retryWakeUp()" style="padding:0.8rem 2rem;background:#0f857a;border:none;color:#fff;border-radius:0.75rem;font-weight:600;font-size:1rem;cursor:pointer;" class="btn-hover">Check Again</button>
+      <button id="retryWakeBtn" onclick="retryWakeUp()" style="padding:0.8rem 2rem;background:#6366f1;border:none;color:#fff;border-radius:0.75rem;font-weight:600;font-size:1rem;cursor:pointer;" class="btn-hover">Check Again</button>
       <p id="wakeUpStatus" style="margin-top:1rem;font-size:0.85rem;opacity:0.6;"></p>
     </div>
   </div>
@@ -462,8 +462,8 @@
     <i class="fa-solid fa-arrow-left mr-2"></i>Back to Generator
   </button>
 
-<div id="aiSignInBanner" class="shared-strip hidden" style="background:linear-gradient(135deg,rgba(15,133,122,0.10),var(--bg-card) 60%);border-color:rgba(15,133,122,0.28);">
-  <div class="shared-strip-icon" style="background:rgba(15,133,122,0.18);color:#5eead4;">
+<div id="aiSignInBanner" class="shared-strip hidden" style="background:linear-gradient(135deg,rgba(99,102,241,0.10),var(--bg-card) 60%);border-color:rgba(99,102,241,0.28);">
+  <div class="shared-strip-icon" style="background:rgba(99,102,241,0.18);color:#a5b4fc;">
     <i class="fa-solid fa-lock"></i>
   </div>
   <div class="shared-strip-body">
@@ -1787,7 +1787,7 @@
       <!-- Accent -->
       <div class="flex items-center justify-between">
         <label class="text-xs font-semibold">Accent color</label>
-        <input type="color" id="accentPicker" value="#0f857a"
+        <input type="color" id="accentPicker" value="#6366f1"
                onchange="updateThemeOverride('accent', this.value)"
                class="w-12 h-8 rounded-lg cursor-pointer border border-white/10" />
       </div>
@@ -2183,7 +2183,7 @@
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=38', { updateViaCache: 'none' })
+        navigator.serviceWorker.register('./sw.js?v=39', { updateViaCache: 'none' })
           .then(reg => {
             console.log('✅ Service worker registered:', reg.scope);
             reg.update().catch(err => console.warn('⚠️ Service worker update check failed:', err));

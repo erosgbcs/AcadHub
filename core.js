@@ -256,7 +256,7 @@ let selectedCalendarDate = null;
 // THEME SYSTEM
 // ============================================================
 const THEME_PRESETS = {
-  midnight: { label: 'Midnight', accent: '#0f857a', bgBody: '#0a0a12', bgCardSolid: '#1a1a2e', radiusCard: 1.5, radiusBtn: 0.75, blur: 12, density: 1 },
+  midnight: { label: 'Midnight', accent: '#6366f1', bgBody: '#0a0a12', bgCardSolid: '#1a1a2e', radiusCard: 1.5, radiusBtn: 0.75, blur: 12, density: 1 },
   ocean:    { label: 'Ocean',    accent: '#0ea5e9', bgBody: '#0a1420', bgCardSolid: '#132436', radiusCard: 1.5, radiusBtn: 0.75, blur: 12, density: 1 },
   forest:   { label: 'Forest',   accent: '#10b981', bgBody: '#0a1410', bgCardSolid: '#15261e', radiusCard: 1.5, radiusBtn: 0.75, blur: 12, density: 1 },
   sunset:   { label: 'Sunset',   accent: '#f97316', bgBody: '#150a08', bgCardSolid: '#2a1612', radiusCard: 1.5, radiusBtn: 0.75, blur: 12, density: 1 },
@@ -461,7 +461,7 @@ function showNotification(message, type = 'success') {
     success: { bg: 'rgba(16, 185, 129, 0.15)', border: 'rgba(16, 185, 129, 0.3)', color: '#34d399', icon: 'fa-circle-check' },
     error: { bg: 'rgba(239, 68, 68, 0.15)', border: 'rgba(239, 68, 68, 0.3)', color: '#f87171', icon: 'fa-circle-xmark' },
     warning: { bg: 'rgba(245, 158, 11, 0.15)', border: 'rgba(245, 158, 11, 0.3)', color: '#fbbf24', icon: 'fa-triangle-exclamation' },
-    info: { bg: 'rgba(15, 133, 122, 0.15)', border: 'rgba(15, 133, 122, 0.3)', color: '#5eead4', icon: 'fa-circle-info' }
+    info: { bg: 'rgba(99, 102, 241, 0.15)', border: 'rgba(99, 102, 241, 0.3)', color: '#a5b4fc', icon: 'fa-circle-info' }
   };
 
   const style = styles[type] || styles.success;

@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AcadHub — Turn your notes into a study system that actually works</title>
 <meta name="description" content="AcadHub is an AI-powered academic workspace: paste your notes and get flashcards, quizzes, and summaries. Built-in study planner, XP system, and offline support.">
-<meta name="theme-color" content="#F3F8F6">
+<meta name="theme-color" content="#F5F5FF">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
 <script>
   // Theme initialization (Run before paint to prevent flash of incorrect theme)
@@ -18,7 +18,7 @@
     var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
     if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
       document.documentElement.setAttribute('data-theme', 'dark');
-      document.querySelector('meta[name="theme-color"]').setAttribute('content', '#081413');
+      document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0A0A12');
     }
   })();
 </script>
@@ -29,36 +29,36 @@
    ========================================================================== */
 :root{
   /* ---- Core palette (Light) ---- */
-  --bg:        #F3F8F6;
+  --bg:        #F5F5FF;
   --surface:   #FFFFFF;
-  --text:      #0C1F1D;
-  --muted:     #4F6764;
-  --line:      rgba(12,31,29,.12);
-  --accent:    #0F766E;
+  --text:      #15132B;
+  --muted:     #5F5C7E;
+  --line:      rgba(21,19,43,.12);
+  --accent:    #4F46E5;
   --accent-fg: #FFFFFF;
 
   /* ---- Semantic aliases ---- */
   --paper:       var(--bg);
-  --paper-soft:  #E4F0EC;                 
+  --paper-soft:  #ECEBFF;                 
   --card:        var(--surface);
   --ink:         var(--text);
-  --ink-2:       #2C4441;                 
-  --line-strong: rgba(12,31,29,.22);
+  --ink-2:       #37345A;                 
+  --line-strong: rgba(21,19,43,.22);
 
   /* ---- Deep navy family ---- */
-  --pine-deep:   #06302C;                 
-  --pine:        #0B4A44;                 
-  --pine-soft:   #0D877B;                 
-  --mint:        #B9EBDD;                 
+  --pine-deep:   #1E1B4B;                 
+  --pine:        #3730A3;                 
+  --pine-soft:   #6366F1;                 
+  --mint:        #C7D2FE;                 
 
   /* ---- Auxiliary ---- */
-  --accent-soft: #14968A;                 
+  --accent-soft: #8B5CF6;                 
   --amber:       #8A5A12;                 
 
   /* ---- Type ---- */
-  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
   --font-sans:    "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono:    "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-mono: "Inter", system-ui, sans-serif;
 
   /* ---- Geometry ---- */
   --r-sm: 8px;
@@ -73,35 +73,35 @@
    Deep navy tones instead of pure black to maintain the "Cobalt" identity.
    ========================================================================== */
 [data-theme="dark"] {
-  --bg:        #081413;
-  --surface:   #10211F;
-  --text:      #EFF8F5;
-  --muted:     #93ADA8;
+  --bg:        #0A0A12;
+  --surface:   #1A1A2E;
+  --text:      #F3F6FC;
+  --muted:     #94A3B8;
   --line:      rgba(255,255,255,.1);
-  --accent:    #0D877B;
+  --accent:    #6366F1;
   --accent-fg: #FFFFFF;
 
   --paper:       var(--bg);
-  --paper-soft:  #0C1A18;
+  --paper-soft:  #12121F;
   --card:        var(--surface);
   --ink:         var(--text);
-  --ink-2:       #C5DAD5;
+  --ink-2:       #CBD5E1;
   --line-strong: rgba(255,255,255,.2);
 
-  --pine-deep:   #030B0A;
-  --pine:        #0F766E;
-  --pine-soft:   #0D877B;
-  --mint:        #B9EBDD;
+  --pine-deep:   #06060D;
+  --pine:        #4F46E5;
+  --pine-soft:   #6366F1;
+  --mint:        #C7D2FE;
 
-  --accent-soft: #2DD4BF;
+  --accent-soft: #A78BFA;
   --amber:       #FBBF24;
 
   /* Dark mode specific element overrides */
-  & .pill--on   { background: rgba(13, 135, 123, 0.2); color: #5EEAD4; }
+  & .pill--on   { background: rgba(99, 102, 241, 0.2); color: #A5B4FC; }
   & .pill--due  { background: rgba(251, 191, 36, 0.15); color: #FBBF24; }
-  & .pill--new  { background: rgba(148, 163, 184, 0.15); color: #C5DAD5; }
-  & .pill--done { background: rgba(148, 163, 184, 0.1); color: #93ADA8; }
-  & .mock-live  { background: rgba(13, 135, 123, 0.15); color: #5EEAD4; }
+  & .pill--new  { background: rgba(148, 163, 184, 0.15); color: #CBD5E1; }
+  & .pill--done { background: rgba(148, 163, 184, 0.1); color: #94A3B8; }
+  & .mock-live  { background: rgba(99, 102, 241, 0.15); color: #A5B4FC; }
   & .mock-live .dot { background: var(--accent); }
 }
 
@@ -355,8 +355,8 @@ button{ font:inherit; }
   border-radius:var(--r-lg);
   padding:14px;
   box-shadow:
-    0 30px 60px -34px rgba(12,31,29,.35),
-    0 2px 6px rgba(12,31,29,.04);
+    0 30px 60px -34px rgba(21,19,43,.35),
+    0 2px 6px rgba(21,19,43,.04);
   transition: background-color .3s ease, border-color .3s ease;
 }
 [data-theme="dark"] .mock {
@@ -437,10 +437,10 @@ button{ font:inherit; }
   border-radius:999px;
   white-space:nowrap;
 }
-.pill--on   { background:#E6ECFF; color:#0B4A44; }
+.pill--on   { background:#E6ECFF; color:#3730A3; }
 .pill--due  { background:#FEF0DC; color:#8A5A12; }
 .pill--new  { background:#EDF0F6; color:#3B4657; }
-.pill--done { background:#F1F3F7; color:#3F5C58; }
+.pill--done { background:#F1F3F7; color:#475569; }
 
 .row-time{
   font-family:var(--font-mono);
@@ -1104,15 +1104,16 @@ section{ scroll-margin-top:88px; }
 }
 
 /* 2026 refresh: highlighter headline, calmer type, better touch targets */
-.display em{font-style:normal;font-weight:600;color:#0C1F1D;background:linear-gradient(transparent 8%,#FFDF5C 8% 92%,transparent 92%);padding:0 .12em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.display em{font-style:normal;font-weight:600;color:#8B5CF6}
 .eyebrow{font-family:var(--font-sans);text-transform:none;letter-spacing:0;font-size:14px;font-weight:600}
 .btn{min-height:46px;border-radius:12px;transition:transform .15s,box-shadow .15s}
-.btn:hover{transform:translateY(-1px);box-shadow:0 8px 20px -10px rgba(6,48,44,.55)}
-:focus-visible{outline:3px solid #E5B800;outline-offset:3px}
-.mock{border-radius:22px;box-shadow:0 30px 60px -30px rgba(6,48,44,.35)}
-.hero{background:radial-gradient(60% 70% at 85% 20%,rgba(20,150,138,.12),transparent)}
+.btn:hover{transform:translateY(-1px);box-shadow:0 8px 20px -10px rgba(49,46,129,.55)}
+:focus-visible{outline:3px solid #8B5CF6;outline-offset:3px}
+.mock{border-radius:22px;box-shadow:0 30px 60px -30px rgba(49,46,129,.35)}
+.hero{background:radial-gradient(60% 70% at 85% 20%,rgba(139,92,246,.12),transparent)}
 @media (max-width:560px){.hero-cta{flex-direction:column;align-items:stretch}.hero-cta .btn{justify-content:center}.nav-signin{display:none}}
 @media (prefers-reduced-motion:reduce){.btn{transition:none}.btn:hover{transform:none}}
+.display{font-weight:800;letter-spacing:-.025em;font-style:normal}
 </style>
 </head>
 
@@ -1208,7 +1209,7 @@ section{ scroll-margin-top:88px; }
 
           <div class="mock-rows">
             <div class="row">
-              <span class="av" style="--av:#0F766E">PS</span>
+              <span class="av" style="--av:#4F46E5">PS</span>
               <div class="row-main">
                 <strong>Psych 101 · Chapter 4</strong>
                 <span>Classical conditioning · 24 cards due</span>
@@ -1218,7 +1219,7 @@ section{ scroll-margin-top:88px; }
             </div>
 
             <div class="row">
-              <span class="av" style="--av:#0B4A44">BI</span>
+              <span class="av" style="--av:#3730A3">BI</span>
               <div class="row-main">
                 <strong>Biology · Cell division</strong>
                 <span>Mitosis vs meiosis · 18 cards</span>
@@ -1238,7 +1239,7 @@ section{ scroll-margin-top:88px; }
             </div>
 
             <div class="row">
-              <span class="av" style="--av:#3F5C58">HI</span>
+              <span class="av" style="--av:#475569">HI</span>
               <div class="row-main">
                 <strong>History · World War I</strong>
                 <span>Summary generated · review ready</span>
@@ -1248,7 +1249,7 @@ section{ scroll-margin-top:88px; }
             </div>
 
             <div class="row">
-              <span class="av" style="--av:#47635E">CH</span>
+              <span class="av" style="--av:#4B5A7A">CH</span>
               <div class="row-main">
                 <strong>Chemistry · Stoichiometry</strong>
                 <span>Quiz · 10 questions</span>
@@ -1826,11 +1827,11 @@ section{ scroll-margin-top:88px; }
   function setTheme(theme) {
     if (theme === 'dark') {
       document.documentElement.setAttribute('data-theme', 'dark');
-      if (metaThemeColor) metaThemeColor.setAttribute('content', '#081413');
+      if (metaThemeColor) metaThemeColor.setAttribute('content', '#0A0A12');
       if (toggleBtn) toggleBtn.setAttribute('aria-label', 'Switch to light mode');
     } else {
       document.documentElement.removeAttribute('data-theme');
-      if (metaThemeColor) metaThemeColor.setAttribute('content', '#F3F8F6');
+      if (metaThemeColor) metaThemeColor.setAttribute('content', '#F5F5FF');
       if (toggleBtn) toggleBtn.setAttribute('aria-label', 'Switch to dark mode');
     }
     localStorage.setItem('theme', theme);
