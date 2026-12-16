@@ -9,7 +9,7 @@
   "display_override": ["window-controls-overlay", "standalone"],
   "orientation": "portrait-primary",
   "background_color": "#0a0a12",
-  "theme_color": "#6366f1",
+  "theme_color": "#0f857a",
   "lang": "en",
   "dir": "ltr",
   "categories": ["education", "productivity", "utilities"],

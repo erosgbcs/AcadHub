@@ -32,11 +32,11 @@ const TouchParticles = (function () {
   // Dark mode → pastel tones (glow softly on dark bg)
   // Light mode → saturated tones (pop against white bg)
   const PALETTE_DARK = [
-    '#a5b4fc', '#67e8f9', '#c4b5fd', '#f0abfc',
+    '#5eead4', '#67e8f9', '#c4b5fd', '#f0abfc',
     '#fde68a', '#a7f3d0', '#fca5a5', '#fdba74'
   ];
   const PALETTE_LIGHT = [
-    '#6366f1', '#06b6d4', '#8b5cf6', '#ec4899',
+    '#0f857a', '#06b6d4', '#0891b2', '#ec4899',
     '#f59e0b', '#10b981', '#ef4444', '#f97316'
   ];
   function pickColor() {

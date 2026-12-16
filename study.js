@@ -1433,7 +1433,7 @@ const DEADLINE_TYPES = {
   exam:       { label: 'Exam',       icon: 'fa-file-pen',        color: '#ef4444' },
   quiz:       { label: 'Quiz',       icon: 'fa-circle-question', color: '#f59e0b' },
   assignment: { label: 'Assignment', icon: 'fa-clipboard-check', color: '#3b82f6' },
-  project:    { label: 'Project',    icon: 'fa-diagram-project', color: '#8b5cf6' },
+  project:    { label: 'Project',    icon: 'fa-diagram-project', color: '#0891b2' },
   reading:    { label: 'Reading',    icon: 'fa-book',            color: '#06b6d4' },
   personal:   { label: 'Personal',   icon: 'fa-user',            color: '#64748b' },
 };

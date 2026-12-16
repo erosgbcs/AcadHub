@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AcadHub — Turn your notes into a study system that actually works</title>
 <meta name="description" content="AcadHub is an AI-powered academic workspace: paste your notes and get flashcards, quizzes, and summaries. Built-in study planner, XP system, and offline support.">
-<meta name="theme-color" content="#F2F5FB">
+<meta name="theme-color" content="#F3F8F6">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,7 +18,7 @@
     var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
     if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
       document.documentElement.setAttribute('data-theme', 'dark');
-      document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0B1121');
+      document.querySelector('meta[name="theme-color"]').setAttribute('content', '#081413');
     }
   })();
 </script>
@@ -29,30 +29,30 @@
    ========================================================================== */
 :root{
   /* ---- Core palette (Light) ---- */
-  --bg:        #F2F5FB;
+  --bg:        #F3F8F6;
   --surface:   #FFFFFF;
-  --text:      #101828;
-  --muted:     #667A96;
-  --line:      rgba(16,24,40,.12);
-  --accent:    #2B4BFF;
+  --text:      #0C1F1D;
+  --muted:     #4F6764;
+  --line:      rgba(12,31,29,.12);
+  --accent:    #0F766E;
   --accent-fg: #FFFFFF;
 
   /* ---- Semantic aliases ---- */
   --paper:       var(--bg);
-  --paper-soft:  #E8EEF9;                 
+  --paper-soft:  #E4F0EC;                 
   --card:        var(--surface);
   --ink:         var(--text);
-  --ink-2:       #344054;                 
-  --line-strong: rgba(16,24,40,.22);
+  --ink-2:       #2C4441;                 
+  --line-strong: rgba(12,31,29,.22);
 
   /* ---- Deep navy family ---- */
-  --pine-deep:   #0A1440;                 
-  --pine:        #1A2D7A;                 
-  --pine-soft:   #4B6BFF;                 
-  --mint:        #C7D2FE;                 
+  --pine-deep:   #06302C;                 
+  --pine:        #0B4A44;                 
+  --pine-soft:   #0D877B;                 
+  --mint:        #B9EBDD;                 
 
   /* ---- Auxiliary ---- */
-  --accent-soft: #5B76FF;                 
+  --accent-soft: #14968A;                 
   --amber:       #8A5A12;                 
 
   /* ---- Type ---- */
@@ -73,35 +73,35 @@
    Deep navy tones instead of pure black to maintain the "Cobalt" identity.
    ========================================================================== */
 [data-theme="dark"] {
-  --bg:        #0B1121;
-  --surface:   #121A2F;
-  --text:      #F3F6FC;
-  --muted:     #94A3B8;
+  --bg:        #081413;
+  --surface:   #10211F;
+  --text:      #EFF8F5;
+  --muted:     #93ADA8;
   --line:      rgba(255,255,255,.1);
-  --accent:    #4B6BFF;
+  --accent:    #0D877B;
   --accent-fg: #FFFFFF;
 
   --paper:       var(--bg);
-  --paper-soft:  #0F172A;
+  --paper-soft:  #0C1A18;
   --card:        var(--surface);
   --ink:         var(--text);
-  --ink-2:       #CBD5E1;
+  --ink-2:       #C5DAD5;
   --line-strong: rgba(255,255,255,.2);
 
-  --pine-deep:   #050A16;
-  --pine:        #2B4BFF;
-  --pine-soft:   #4B6BFF;
-  --mint:        #C7D2FE;
+  --pine-deep:   #030B0A;
+  --pine:        #0F766E;
+  --pine-soft:   #0D877B;
+  --mint:        #B9EBDD;
 
-  --accent-soft: #6E8AFF;
+  --accent-soft: #2DD4BF;
   --amber:       #FBBF24;
 
   /* Dark mode specific element overrides */
-  & .pill--on   { background: rgba(75, 107, 255, 0.2); color: #A5B4FC; }
+  & .pill--on   { background: rgba(13, 135, 123, 0.2); color: #5EEAD4; }
   & .pill--due  { background: rgba(251, 191, 36, 0.15); color: #FBBF24; }
-  & .pill--new  { background: rgba(148, 163, 184, 0.15); color: #CBD5E1; }
-  & .pill--done { background: rgba(148, 163, 184, 0.1); color: #94A3B8; }
-  & .mock-live  { background: rgba(75, 107, 255, 0.15); color: #A5B4FC; }
+  & .pill--new  { background: rgba(148, 163, 184, 0.15); color: #C5DAD5; }
+  & .pill--done { background: rgba(148, 163, 184, 0.1); color: #93ADA8; }
+  & .mock-live  { background: rgba(13, 135, 123, 0.15); color: #5EEAD4; }
   & .mock-live .dot { background: var(--accent); }
 }
 
@@ -355,8 +355,8 @@ button{ font:inherit; }
   border-radius:var(--r-lg);
   padding:14px;
   box-shadow:
-    0 30px 60px -34px rgba(16,24,40,.35),
-    0 2px 6px rgba(16,24,40,.04);
+    0 30px 60px -34px rgba(12,31,29,.35),
+    0 2px 6px rgba(12,31,29,.04);
   transition: background-color .3s ease, border-color .3s ease;
 }
 [data-theme="dark"] .mock {
@@ -437,10 +437,10 @@ button{ font:inherit; }
   border-radius:999px;
   white-space:nowrap;
 }
-.pill--on   { background:#E6ECFF; color:#1A2D7A; }
+.pill--on   { background:#E6ECFF; color:#0B4A44; }
 .pill--due  { background:#FEF0DC; color:#8A5A12; }
 .pill--new  { background:#EDF0F6; color:#3B4657; }
-.pill--done { background:#F1F3F7; color:#475569; }
+.pill--done { background:#F1F3F7; color:#3F5C58; }
 
 .row-time{
   font-family:var(--font-mono);
@@ -1102,6 +1102,17 @@ section{ scroll-margin-top:88px; }
   }
   .btn:hover, .cell--photo:hover img{ transform:none; }
 }
+
+/* 2026 refresh: highlighter headline, calmer type, better touch targets */
+.display em{font-style:normal;font-weight:600;color:#0C1F1D;background:linear-gradient(transparent 8%,#FFDF5C 8% 92%,transparent 92%);padding:0 .12em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.eyebrow{font-family:var(--font-sans);text-transform:none;letter-spacing:0;font-size:14px;font-weight:600}
+.btn{min-height:46px;border-radius:12px;transition:transform .15s,box-shadow .15s}
+.btn:hover{transform:translateY(-1px);box-shadow:0 8px 20px -10px rgba(6,48,44,.55)}
+:focus-visible{outline:3px solid #E5B800;outline-offset:3px}
+.mock{border-radius:22px;box-shadow:0 30px 60px -30px rgba(6,48,44,.35)}
+.hero{background:radial-gradient(60% 70% at 85% 20%,rgba(20,150,138,.12),transparent)}
+@media (max-width:560px){.hero-cta{flex-direction:column;align-items:stretch}.hero-cta .btn{justify-content:center}.nav-signin{display:none}}
+@media (prefers-reduced-motion:reduce){.btn{transition:none}.btn:hover{transform:none}}
 </style>
 </head>
 
@@ -1144,8 +1155,8 @@ section{ scroll-margin-top:88px; }
         </svg>
       </button>
 
-      <a class="nav-signin" href="#start">Sign in</a>
-      <a class="btn btn--primary" href="#start">Start studying</a>
+      <a class="nav-signin" href="index.html?app=1">Sign in</a>
+      <a class="btn btn--primary" href="index.html?app=1">Start studying</a>
     </div>
   </div>
 </header>
@@ -1171,7 +1182,7 @@ section{ scroll-margin-top:88px; }
         </p>
 
         <div class="hero-cta">
-          <a class="btn btn--primary" href="#start">
+          <a class="btn btn--primary" href="index.html?app=1">
             Create your first reviewer
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1197,7 +1208,7 @@ section{ scroll-margin-top:88px; }
 
           <div class="mock-rows">
             <div class="row">
-              <span class="av" style="--av:#233DCC">PS</span>
+              <span class="av" style="--av:#0F766E">PS</span>
               <div class="row-main">
                 <strong>Psych 101 · Chapter 4</strong>
                 <span>Classical conditioning · 24 cards due</span>
@@ -1207,7 +1218,7 @@ section{ scroll-margin-top:88px; }
             </div>
 
             <div class="row">
-              <span class="av" style="--av:#1A2D7A">BI</span>
+              <span class="av" style="--av:#0B4A44">BI</span>
               <div class="row-main">
                 <strong>Biology · Cell division</strong>
                 <span>Mitosis vs meiosis · 18 cards</span>
@@ -1227,7 +1238,7 @@ section{ scroll-margin-top:88px; }
             </div>
 
             <div class="row">
-              <span class="av" style="--av:#475569">HI</span>
+              <span class="av" style="--av:#3F5C58">HI</span>
               <div class="row-main">
                 <strong>History · World War I</strong>
                 <span>Summary generated · review ready</span>
@@ -1237,7 +1248,7 @@ section{ scroll-margin-top:88px; }
             </div>
 
             <div class="row">
-              <span class="av" style="--av:#4B5A7A">CH</span>
+              <span class="av" style="--av:#47635E">CH</span>
               <div class="row-main">
                 <strong>Chemistry · Stoichiometry</strong>
                 <span>Quiz · 10 questions</span>
@@ -1541,7 +1552,7 @@ section{ scroll-margin-top:88px; }
               Full subject library and offline access
             </li>
           </ul>
-          <a class="btn btn--primary" href="#start">Get 30 credits</a>
+          <a class="btn btn--primary" href="index.html?app=1">Get 30 credits</a>
         </article>
 
         <article class="plan">
@@ -1573,7 +1584,7 @@ section{ scroll-margin-top:88px; }
               Priority AI fallback (Gemini → Grok)
             </li>
           </ul>
-          <a class="btn btn--accent" href="#start">Get 75 credits</a>
+          <a class="btn btn--accent" href="index.html?app=1">Get 75 credits</a>
         </article>
 
         <article class="plan">
@@ -1605,7 +1616,7 @@ section{ scroll-margin-top:88px; }
               Best value per credit
             </li>
           </ul>
-          <a class="btn btn--ghost" href="#start">Get 200 credits</a>
+          <a class="btn btn--ghost" href="index.html?app=1">Get 200 credits</a>
         </article>
 
       </div>
@@ -1682,12 +1693,7 @@ section{ scroll-margin-top:88px; }
       </div>
 
       <div class="cta-form-col">
-        <form class="cta-form" id="startForm" novalidate>
-          <label class="visually-hidden" for="email">Email address</label>
-          <input id="email" name="email" type="email" inputmode="email"
-                 placeholder="you@university.edu" autocomplete="email" required>
-          <button class="btn btn--accent" type="submit">Create my workspace</button>
-        </form>
+        <a class="btn btn--accent" href="index.html?app=1">Create my workspace</a>
         <p class="cta-note" id="formNote" role="status" aria-live="polite"></p>
       </div>
 
@@ -1796,7 +1802,7 @@ section{ scroll-margin-top:88px; }
   var note = document.getElementById('formNote');
   if (!form || !note) return;
 
-  form.addEventListener('submit', function (event) {
+  if (form) form.addEventListener('submit', function (event) {
     event.preventDefault();
 
     var value = form.email.value.trim();
@@ -1820,11 +1826,11 @@ section{ scroll-margin-top:88px; }
   function setTheme(theme) {
     if (theme === 'dark') {
       document.documentElement.setAttribute('data-theme', 'dark');
-      if (metaThemeColor) metaThemeColor.setAttribute('content', '#0B1121');
+      if (metaThemeColor) metaThemeColor.setAttribute('content', '#081413');
       if (toggleBtn) toggleBtn.setAttribute('aria-label', 'Switch to light mode');
     } else {
       document.documentElement.removeAttribute('data-theme');
-      if (metaThemeColor) metaThemeColor.setAttribute('content', '#F2F5FB');
+      if (metaThemeColor) metaThemeColor.setAttribute('content', '#F3F8F6');
       if (toggleBtn) toggleBtn.setAttribute('aria-label', 'Switch to dark mode');
     }
     localStorage.setItem('theme', theme);
