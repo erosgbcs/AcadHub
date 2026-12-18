@@ -701,24 +701,167 @@ function renderQuizBatch() {
       </div>
       <p class="rq-q-text">${q.question}</p>
       ${body}`;
+
+    // Delete button (tap twice to confirm)
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'rq-q-del';
+    delBtn.title = 'Delete question';
+    delBtn.setAttribute('aria-label', 'Delete question');
+    delBtn.innerHTML = '<i class="fa-solid fa-trash-can"></i>';
+    delBtn.onclick = () => confirmDeleteQuizQuestion(delBtn, item);
+    const head = div.querySelector('.rq-q-head');
+    if (head) head.appendChild(delBtn);
+    item.el = div;
+
     container.appendChild(div);
   });
 
   quizOffset += batch.length;
+  updateQuizLoadMoreBtn();
+}
 
+function updateQuizLoadMoreBtn() {
+  const list = getFilteredQuizItems();
   const btn = document.getElementById('loadMoreQuizBtn');
-  if (btn) {
-    if (quizOffset >= list.length) {
-      btn.classList.add('hidden');
-    } else {
-      btn.classList.remove('hidden');
-      btn.innerHTML = `<i class="fa-solid fa-chevron-down"></i> Show more (${list.length - quizOffset} remaining)`;
-    }
+  if (!btn) return;
+  if (quizOffset >= list.length) {
+    btn.classList.add('hidden');
+  } else {
+    btn.classList.remove('hidden');
+    btn.innerHTML = `<i class="fa-solid fa-chevron-down"></i> Show more (${list.length - quizOffset} remaining)`;
   }
 }
 
 function loadMoreQuiz() {
   renderQuizBatch();
+}
+
+// ---- Delete quiz questions ----
+const QUIZ_TYPE_KEY = { tf: 'trueFalse', id: 'identification', mcq: 'multipleChoice', enum: 'enumeration' };
+// Set when the results on screen came from a saved library item, so deletions can be saved back.
+let savedViewItemId = null;
+let savedViewResults = null;
+
+function registerSavedView(itemId) {
+  savedViewItemId = itemId || null;
+  savedViewResults = itemId ? currentResults : null;
+}
+
+function confirmDeleteQuizQuestion(btn, item) {
+  // First tap arms the button, second tap (within 3s) deletes
+  if (btn.dataset.armed === '1') {
+    clearTimeout(btn._armTimer);
+    deleteQuizQuestion(item);
+    return;
+  }
+  btn.dataset.armed = '1';
+  btn.classList.add('armed');
+  btn.innerHTML = '<i class="fa-solid fa-trash-can"></i><span>Tap again to delete</span>';
+  btn._armTimer = setTimeout(() => {
+    btn.dataset.armed = '0';
+    btn.classList.remove('armed');
+    btn.innerHTML = '<i class="fa-solid fa-trash-can"></i>';
+  }, 3000);
+}
+
+function deleteQuizQuestion(item) {
+  const idx = allQuizItems.indexOf(item);
+  if (idx === -1) return;
+  const el = item.el || null;
+
+  // Keep the score honest: remove this question from the totals
+  if (el && (item.type === 'tf' || item.type === 'mcq')) {
+    quizStats.total = Math.max(0, quizStats.total - 1);
+    if (el.querySelector('.rq-opt:disabled')) {
+      quizStats.answered = Math.max(0, quizStats.answered - 1);
+      if (!el.querySelector('.rq-opt.wrong')) quizStats.correct = Math.max(0, quizStats.correct - 1);
+    }
+  }
+
+  // Remove from the working list and from the data that gets saved/shared
+  allQuizItems.splice(idx, 1);
+  const bucket = currentResults && currentResults.quiz && currentResults.quiz[QUIZ_TYPE_KEY[item.type]];
+  if (Array.isArray(bucket)) {
+    let at = bucket.indexOf(item.data);
+    if (at === -1) at = bucket.findIndex(q => q && q.question === item.data.question);
+    if (at !== -1) bucket.splice(at, 1);
+  }
+
+  // Drop it from the MCQ miss bank so it can't resurface in study mode
+  if (item.type === 'mcq') {
+    try {
+      if (typeof getMcqBank === 'function' && typeof setMcqBank === 'function' && typeof mcqKeyFor === 'function') {
+        const bank = getMcqBank();
+        const key = mcqKeyFor(item.data.question);
+        if (bank && key in bank) { delete bank[key]; setMcqBank(bank); }
+      }
+    } catch (e) { /* non-critical */ }
+  }
+
+  // Remove from the screen
+  if (el) {
+    quizOffset = Math.max(0, quizOffset - 1);
+    el.style.transition = 'opacity .18s ease, transform .18s ease';
+    el.style.opacity = '0';
+    el.style.transform = 'scale(.97)';
+    setTimeout(() => el.remove(), 180);
+  }
+
+  // Renumber everything that is still showing
+  allQuizItems.forEach((it, i) => {
+    it.num = i + 1;
+    const numEl = it.el && it.el.querySelector('.rq-q-num');
+    if (numEl) numEl.textContent = it.num;
+  });
+
+  // If the active filter just ran out of questions, fall back to "All"
+  const container = document.getElementById('quizContainer');
+  if (quizFilter !== 'all' && !allQuizItems.some(i => i.type === quizFilter)) {
+    quizFilter = 'all';
+    quizOffset = 0;
+    if (container) container.innerHTML = '';
+    renderQuizFilters();
+    renderQuizScore();
+    if (allQuizItems.length) renderQuizBatch();
+  } else {
+    renderQuizFilters();
+    renderQuizScore();
+    updateQuizLoadMoreBtn();
+  }
+
+  if (allQuizItems.length === 0 && container) {
+    setTimeout(() => {
+      container.innerHTML = '<p class="text-sm opacity-50 text-center">No quiz questions left.</p>';
+    }, 190);
+    const more = document.getElementById('loadMoreQuizBtn');
+    if (more) more.classList.add('hidden');
+  }
+
+  if (typeof updateResultsNavCounts === 'function') updateResultsNavCounts();
+  persistSavedQuizChanges();
+  showNotification('Question deleted.', 'success');
+}
+
+// If this reviewer was opened from the library, save the deletion back to it (local + cloud)
+function persistSavedQuizChanges() {
+  if (!savedViewItemId || !currentResults || currentResults !== savedViewResults) return;
+  const saved = safeLocalStorageGet('acadhub_saved', []);
+  const entry = Array.isArray(saved) ? saved.find(it => it && it.id === savedViewItemId) : null;
+  if (!entry || !entry.data) return;
+  entry.data.quiz = currentResults.quiz;
+  safeLocalStorageSet('acadhub_saved', saved);
+
+  if (typeof firebaseAvailable !== 'undefined' && firebaseAvailable && auth && auth.currentUser && db) {
+    db.collection('users').doc(auth.currentUser.uid)
+      .collection('library').doc(entry.id)
+      .set(entry, { merge: true })
+      .catch(err => {
+        console.warn('Could not sync deleted question to cloud:', err);
+        showNotification('Deleted locally, but cloud sync failed.', 'warning');
+      });
+  }
+  if (typeof renderSavedList === 'function') renderSavedList();
 }
 
 // QUIZ INTERACTION
@@ -2167,6 +2310,7 @@ function loadSavedItem(index) {
     author: item.author || null,
     subject: item.subject || null,
   };
+  registerSavedView(item.id);
 
   document.getElementById('saveToLibraryBtn').classList.add('hidden');
   document.getElementById('shareReviewerBtn').classList.remove('hidden');
@@ -2199,6 +2343,7 @@ function exitSavedView() {
   
   hideSkeleton();
   currentResults = null;
+  registerSavedView(null);
   
   const qualityEl = document.getElementById('generationQuality');
   if (qualityEl) qualityEl.textContent = '';

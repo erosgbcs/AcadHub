@@ -681,6 +681,7 @@ function checkForSavedItemView() {
     author: item.author || null,
     subject: item.subject || null,
   };
+  if (typeof registerSavedView === 'function') registerSavedView(item.id);
 
   document.getElementById('saveToLibraryBtn').classList.add('hidden');
   document.getElementById('saveAsNoteBtn').classList.remove('hidden');
