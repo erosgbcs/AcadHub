@@ -1,199 +1,83 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // -------- HELPERS --------
-    function isAuthenticated() {
-      return request.auth != null;
-    }
-
-    function myProfile() {
-      return get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data;
-    }
-
-    // Developer = a Firestore doc at developers/{uid}. Nobody can create these
-    // from the app (writes are denied below); add yours by hand in the Firebase
-    // console. This is deliberately NOT based on profiles.role, which users can
-    // edit on their own profile.
-    function isDeveloper() {
-      return isAuthenticated()
-        && exists(/databases/$(database)/documents/developers/$(request.auth.uid));
-    }
-
-    // Optional string field: absent, or a string of at most n characters.
-    function optStr(d, k, n) {
-      return d.get(k, '') is string && d.get(k, '').size() <= n;
-    }
-
     function isAdmin() {
-      return isAuthenticated()
-        && exists(/databases/$(database)/documents/profiles/$(request.auth.uid))
-        && myProfile().role == 'admin';
+      return request.auth != null
+          && request.auth.token.email == 'gabrielagsamosam@gmail.com';
+    }
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
     }
 
-    // -------- INVENTORY --------
-    // Read: PUBLIC (the online storefront at /shop lists products).
-    // Create/Delete: only admins.
-    // Update: admins, OR any signed-in user when the change only touches stock
-    //         fields (needed so cashiers can complete sales and fulfill online
-    //         orders, which deduct stock).
-    match /inventory/{productId} {
+    match /users/{uid} {
+      allow read, write: if isOwner(uid) || isAdmin();
+      match /usage_daily/{day} {
+        allow read: if isOwner(uid) || isAdmin();
+        allow write: if false;
+      }
+      match /usage_events/{eventId} {
+        allow read: if isOwner(uid) || isAdmin();
+        allow write: if false;
+      }
+      match /usage_meta/{docId} {
+        allow read: if isOwner(uid) || isAdmin();
+        allow write: if isAdmin();
+      }
+      match /notifications/{docId} {
+        allow read, update, delete: if isOwner(uid) || isAdmin();
+        allow create: if isAdmin();
+      }
+      // Library source documents remain owner-only. Public copies are served
+      // from /public_materials so anonymous visitors never read private data.
+      match /library/{itemId} {
+        allow read, write: if isOwner(uid) || isAdmin();
+      }
+      match /{sub}/{docId} {
+        allow read, write: if isOwner(uid) || isAdmin();
+      }
+    }
+
+    // Public, non-sensitive profile fields only. A user controls their own profile.
+    match /public_profiles/{uid} {
       allow read: if true;
-      allow create: if isAdmin();
-      allow delete: if isAdmin() || isDeveloper();
-      allow update: if isAdmin()
-        || (isAuthenticated()
-            && request.resource.data.diff(resource.data).affectedKeys()
-                 .hasOnly(['quantity', 'variants', 'sizeStocks', 'brandStocks', 'updated_at']));
+      allow create, update, delete: if isOwner(uid);
     }
 
-    // -------- PROFILES --------
-    match /profiles/{userId} {
-      allow read: if isAuthenticated();
-
-      allow create: if isAuthenticated()
-                    && (request.auth.uid == userId || isAdmin());
-
-      allow update: if isAuthenticated()
-                    && (request.auth.uid == userId || isAdmin());
-
-      allow delete: if isAdmin();
+    // Only public copies are placed here; anonymous visitors may read them.
+    match /public_materials/{materialId} {
+      allow read: if true;
+      allow create: if request.auth != null
+                    && request.resource.data.ownerUid == request.auth.uid;
+      allow update: if request.auth != null
+                    && resource.data.ownerUid == request.auth.uid
+                    && request.resource.data.ownerUid == request.auth.uid;
+      allow delete: if request.auth != null
+                    && resource.data.ownerUid == request.auth.uid;
     }
 
-    // -------- ORDERS (completed sales) --------
-    match /orders/{orderId} {
-      allow read: if isAuthenticated();
-      // Encoded (back-dated) receipts can only be created by an admin.
-      allow create: if isAuthenticated()
-                    && (request.resource.data.get('source', '') != 'encoded' || isAdmin());
-      allow update: if isAdmin();
-      allow delete: if isAdmin() || isDeveloper();
-    }
-
-    // -------- ONLINE ORDERS (storefront requests) --------
-    // Create: PUBLIC, but only a well-formed new order (no reading, editing or
-    //         deleting by customers).
-    // Read/Update: any signed-in staff (accept / decline from the Orders page).
-    // Delete: only admins.
-    match /online_orders/{orderId} {
-      allow create: if request.resource.data.keys().hasOnly([
-                         'id', 'source', 'status', 'createdAt', 'customerName',
-                         'customerPhone', 'fulfillment', 'deliveryAddress', 'notes',
-                         'paymentMethod', 'gcashReference', 'items',
-                         'subtotal', 'tax', 'total'])
-                    && request.resource.data.id == orderId
-                    && request.resource.data.status == 'New'
-                    && request.resource.data.source == 'online'
-                    && request.resource.data.customerName is string
-                    && request.resource.data.customerName.size() > 1
-                    && request.resource.data.customerName.size() <= 80
-                    && request.resource.data.customerPhone is string
-                    && request.resource.data.customerPhone.size() == 11
-                    && request.resource.data.fulfillment in ['pickup', 'delivery']
-                    && request.resource.data.paymentMethod in ['cash', 'gcash']
-                    && request.resource.data.deliveryAddress.size() <= 300
-                    && request.resource.data.notes.size() <= 300
-                    && request.resource.data.items is list
-                    && request.resource.data.items.size() > 0
-                    && request.resource.data.items.size() <= 50
-                    && request.resource.data.total is number
-                    && request.resource.data.total >= 0
-                    && request.resource.data.total < 10000000;
-      allow read, update: if isAuthenticated();
-      allow delete: if isAdmin() || isDeveloper();
-    }
-
-    // -------- CUSTOMERS --------
-    match /customers/{customerId} {
-      allow read: if isAuthenticated();
-      allow create, update: if isAuthenticated();
-      allow delete: if isAdmin() || isDeveloper();
-    }
-
-    // -------- AUDIT LOGS --------
-    match /audit_logs/{logId} {
-      allow read: if isAuthenticated();
-      allow create: if isAuthenticated();
+    // Follow graph is readable for public follower/following counts.
+    // A signed-in user may only create/delete their own outgoing follow edge.
+    match /follows/{followId} {
+      allow read: if true;
+      allow create: if request.auth != null
+                    && request.resource.data.followerUid == request.auth.uid
+                    && request.resource.data.followingUid is string
+                    && request.resource.data.followingUid != request.auth.uid
+                    && followId == request.auth.uid + '_' + request.resource.data.followingUid;
+      allow delete: if request.auth != null
+                    && resource.data.followerUid == request.auth.uid;
       allow update: if false;
-      allow delete: if isAdmin() || isDeveloper();
     }
 
-    // -------- CONFIG (settings + categories) --------
-    // The storefront reads config/settings (store name, address, phone, tax
-    // rate, GCash number) without signing in. Everything else in config stays
-    // staff-only, and only admins can write.
-    match /config/settings {
+    match /shared_reviewers/{docId} {
       allow read: if true;
-      allow write: if isAdmin();
-      allow delete: if isDeveloper();
+      allow create: if request.auth != null;
+      allow delete: if request.auth != null
+                    && request.auth.uid == resource.data.author.uid;
     }
-
-    match /config/{docId} {
-      allow read: if isAuthenticated();
-      allow write: if isAdmin();
-      allow delete: if isDeveloper();
-    }
-
-    // -------- DEVELOPER CONSOLE (dev.html) --------
-    match /developers/{uid} {
-      allow get: if isAuthenticated() && request.auth.uid == uid;
-      allow list, write: if false;
-    }
-
-    // Written by monitor.js from any visitor (shop customers included, so no
-    // sign-in required) but only in the exact shape below and with size limits.
-    // Only the developer can read, resolve or delete.
-    match /error_logs/{logId} {
-      allow create: if request.resource.data.keys().hasOnly([
-                         'type', 'message', 'stack', 'source', 'line', 'col', 'fp',
-                         'app', 'path', 'page', 'sid', 'uid', 'name', 'role',
-                         'device', 'ua', 'online', 'ver', 'ts', 'extra'])
-                    && request.resource.data.keys().hasAll(['type', 'message', 'sid', 'app', 'ts'])
-                    && request.resource.data.type in ['js', 'promise', 'resource', 'console', 'fetch', 'slow', 'handled', 'custom', 'test']
-                    && request.resource.data.app in ['pos', 'shop']
-                    && request.resource.data.ts is number
-                    && optStr(request.resource.data, 'message', 600)
-                    && optStr(request.resource.data, 'stack', 2500)
-                    && optStr(request.resource.data, 'source', 300)
-                    && optStr(request.resource.data, 'path', 200)
-                    && optStr(request.resource.data, 'page', 60)
-                    && optStr(request.resource.data, 'sid', 40)
-                    && optStr(request.resource.data, 'uid', 128)
-                    && optStr(request.resource.data, 'name', 60)
-                    && optStr(request.resource.data, 'role', 20)
-                    && optStr(request.resource.data, 'device', 120)
-                    && optStr(request.resource.data, 'ua', 200)
-                    && optStr(request.resource.data, 'ver', 40)
-                    && optStr(request.resource.data, 'fp', 20)
-                    && optStr(request.resource.data, 'extra', 300);
-      allow read, update, delete: if isDeveloper();
-    }
-
-    // One heartbeat doc per open tab (doc id = session id).
-    match /client_sessions/{sid} {
-      allow create, update: if request.resource.data.keys().hasOnly([
-                                 'sid', 'app', 'page', 'path', 'device', 'online', 'lastSeen',
-                                 'errors', 'screen', 'ver', 'uid', 'name', 'role', 'conn', 'started'])
-                            && request.resource.data.keys().hasAll(['sid', 'app', 'lastSeen'])
-                            && request.resource.data.sid == sid
-                            && request.resource.data.app in ['pos', 'shop']
-                            && request.resource.data.lastSeen is number
-                            && request.resource.data.get('errors', 0) is number
-                            && optStr(request.resource.data, 'page', 60)
-                            && optStr(request.resource.data, 'path', 120)
-                            && optStr(request.resource.data, 'device', 120)
-                            && optStr(request.resource.data, 'screen', 20)
-                            && optStr(request.resource.data, 'ver', 40)
-                            && optStr(request.resource.data, 'uid', 128)
-                            && optStr(request.resource.data, 'name', 60)
-                            && optStr(request.resource.data, 'role', 20)
-                            && optStr(request.resource.data, 'conn', 12);
-      allow read, delete: if isDeveloper();
-    }
-
-    // -------- DEFAULT: DENY EVERYTHING ELSE --------
-    match /{document=**} {
-      allow read, write: if false;
+    match /evaluations/{docId} {
+      allow read: if isAdmin();
+      allow create: if request.auth != null;
     }
   }
 }

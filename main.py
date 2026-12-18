@@ -290,8 +290,6 @@ def normalize_materials(result: dict) -> dict:
             "question": question_text,
             "answer": str(ans) if not isinstance(ans, bool) else ("True" if ans else "False"),
         }
-        if normalized_type == "identification" and len(item["answer"].strip()) >= 3:
-            item["question"] = re.sub(re.escape(item["answer"].strip()), "__________", item["question"], flags=re.IGNORECASE)
         opts = q.get("options")
         if isinstance(opts, list):
             item["options"] = [re.sub(r"(?i)<br\s*/?>", " ", str(o)).strip() for o in opts]
@@ -424,49 +422,15 @@ def build_materials(text: str, quiz_types: dict, flashcard_count: int) -> dict:
             else:
                 quiz.append({"type": "truefalse", "question": f"True or False: {s.replace(words[i], 'NOT ' + words[i])}", "answer": "False"})
 
-    # Identification: the DESCRIPTION is the question, the TERM is the answer.
     ident_stems = [
-        "Which term is described by the following? {desc}",
-        "Identify the term: {desc}",
-        "Name the concept being described: {desc}",
+        "Identify the key term: {term}.",
+        "What term matches this description: {term}?",
+        "Fill in the blank: ____________ refers to {term}.",
+        "Name the concept: {term}.",
     ]
-    ident_count = quiz_types.get("identification", 0)
-    ident_made = 0
-    used_desc: set = set()
-
-    def _mask(sentence: str, term: str) -> str:
-        return re.sub(re.escape(term), "__________", sentence, flags=re.IGNORECASE)
-
-    for term in terms:
-        if ident_made >= ident_count:
-            break
-        src = next((s for s in sentences if s not in used_desc and re.search(re.escape(term), s, re.IGNORECASE)), "")
-        if not src:
-            continue
-        used_desc.add(src)
-        quiz.append({
-            "type": "identification",
-            "question": ident_stems[ident_made % len(ident_stems)].format(desc=_mask(src, term)),
-            "answer": term.title(),
-        })
-        ident_made += 1
-    if ident_made < ident_count:
-        for s in sentences:
-            if ident_made >= ident_count:
-                break
-            if s in used_desc:
-                continue
-            words = re.findall(r"[A-Za-z][A-Za-z'-]{4,}", s)
-            meaningful = [w for w in words if w.lower() not in STOP_WORDS]
-            if not meaningful:
-                continue
-            used_desc.add(s)
-            quiz.append({
-                "type": "identification",
-                "question": ident_stems[ident_made % len(ident_stems)].format(desc=_mask(s, meaningful[0])),
-                "answer": meaningful[0].title(),
-            })
-            ident_made += 1
+    for i in range(quiz_types.get("identification", 0)):
+        term = terms[i % len(terms)] if terms else "concept"
+        quiz.append({"type": "identification", "question": ident_stems[i % len(ident_stems)].format(term=term.title()), "answer": term.title()})
 
     for i in range(quiz_types.get("fillblank", 0)):
         term = terms[i % len(terms)] if terms else "concept"
@@ -653,8 +617,6 @@ IMPORTANT TYPE RULES:
 - If the requested count for multiplechoice is greater than zero, create that many multiple-choice questions. Do NOT label them identification, truefalse, or enumeration.
 - Every multiplechoice question MUST have exactly four distinct options in an array. The answer MUST be copied exactly from one of those four options.
 - Identification questions must have type "identification" and must not include options.
-- Identification questions MUST be written definition-first: the "question" is a definition, description, or clue about a concept (it must NOT contain the answer or name the term), and the "answer" is the exact term or terminology that matches it. Never give the term in the question and ask for its definition.
-- Flashcards are objects with "term" (the terminology) and "definition" (its description); the definition is shown first and the term is the answer.
 - True/false questions must have type "truefalse" and answer exactly "True" or "False".
 - Enumeration questions must have type "enumeration".
 - Do not add extra quiz questions or change one requested type into another. Do not include headings, markdown, HTML, or <br> tags in any field.
